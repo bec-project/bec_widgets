@@ -2882,3 +2882,15 @@ class TestModeProperty:
 
             assert advanced_dock_area.mode == mode
             assert blocker.args == [mode]
+
+
+def test_dock_manager_stays_on_theme_stylesheet_after_theme_switch(advanced_dock_area, qapp):
+    """CDockManager restores its built-in stylesheet on palette changes; the theme must win."""
+    from bec_widgets.utils.colors import apply_theme
+
+    apply_theme("light")
+    qapp.processEvents()
+    assert advanced_dock_area.dock_manager.styleSheet() == ""
+    apply_theme("dark")
+    qapp.processEvents()
+    assert advanced_dock_area.dock_manager.styleSheet() == ""
