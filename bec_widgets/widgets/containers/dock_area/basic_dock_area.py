@@ -162,6 +162,9 @@ class DockAreaWidget(BECWidget, QWidget):
         self._root_layout.setSpacing(0)
 
         self.dock_manager = CDockManager(self)
+        # The application theme styles the docks. Following the palette would make the manager
+        # reinstall its built-in stylesheet after every switch between light and dark.
+        self.dock_manager.setColorSchemeMode(CDockManager.ColorSchemeMode.Light)
         self.dock_manager.setStyleSheet("")
         self.dock_manager.setProperty("variant", variant)
 
