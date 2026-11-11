@@ -3,19 +3,27 @@ Helpers for testing BEC widgets against a mocked BEC client. The fixtures built 
 in :mod:`bec_widgets.tests.fixtures`.
 """
 
+from __future__ import annotations
+
 import json
 import time
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 import fakeredis
 import h5py
 from bec_lib import messages, service_config
 from bec_lib.client import BECClient
+from bec_lib.data_api import SourceKey
 from bec_lib.messages import _StoredDataInfo
 from qtpy.QtCore import QEvent, QEventLoop
 
 from bec_widgets.tests.fake_devices import DEVICES, DMMock
-from bec_widgets.utils.bec_dispatcher import QtRedisConnector
+from bec_widgets.utils.bec_dispatcher import BECDispatcher, QtRedisConnector
+
+if TYPE_CHECKING:  # pragma: no cover
+    import pytest
 
 
 def process_all_deferred_deletes(qapp):
@@ -31,6 +39,12 @@ def global_mock_qt_redis_connector(*_, **__):
     if _REDIS_CONN is None:
         _REDIS_CONN = QtRedisConnector(bootstrap="localhost:1", redis_cls=fakeredis.FakeRedis)
     return _REDIS_CONN
+
+
+def reset_mock_qt_redis_connector() -> None:
+    """Forget the shared connector; a shut-down one cannot receive publications in the next test."""
+    global _REDIS_CONN
+    _REDIS_CONN = None
 
 
 def mock_client(*_, **__):
@@ -49,6 +63,51 @@ def mock_client(*_, **__):
         client.start()
     client.device_manager.add_devices(DEVICES)
     return client
+
+
+def fake_data_subscriptions(monkeypatch: pytest.MonkeyPatch, factory: Callable[..., Any]) -> None:
+    """
+    Let the dispatcher hand out stand-ins instead of real DataAPI subscriptions.
+
+    For widget tests that feed updates to the widget's slot themselves. The dispatcher's
+    ``connect_data_subscription``, ``disconnect_data_subscription`` and
+    ``data_subscriptions`` are replaced for the test.
+
+    Args:
+        monkeypatch: The pytest fixture.
+        factory: ``factory(client, sources, scan=..., **options)`` builds one stand-in: any
+            object with a ``close()``. It gets the attributes ``slot``, ``progress_slot``
+            and ``owner`` of the connect call.
+    """
+    made = []
+
+    def connect(
+        dispatcher: BECDispatcher,
+        slot: Callable,
+        sources: list[SourceKey] | None = None,
+        scan: str | None = "live",
+        owner: object | None = None,
+        progress_slot: Callable | None = None,
+        **options,
+    ) -> Any:
+        subscription = factory(dispatcher.client, sources, scan=scan, **options)
+        subscription.slot, subscription.progress_slot = slot, progress_slot
+        subscription.owner = getattr(slot, "__self__", owner)
+        made.append(subscription)
+        return subscription
+
+    def disconnect(_dispatcher: BECDispatcher, subscription: Any) -> None:
+        if subscription in made:
+            made.remove(subscription)
+        if subscription is not None:
+            subscription.close()
+
+    def of_owner(_dispatcher: BECDispatcher, owner: object) -> list[Any]:
+        return [subscription for subscription in made if subscription.owner is owner]
+
+    monkeypatch.setattr(BECDispatcher, "connect_data_subscription", connect)
+    monkeypatch.setattr(BECDispatcher, "disconnect_data_subscription", disconnect)
+    monkeypatch.setattr(BECDispatcher, "data_subscriptions", of_owner)
 
 
 def create_widget(qtbot, widget, *args, **kwargs):
