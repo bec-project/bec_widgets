@@ -1,4 +1,5 @@
 # pylint: disable = no-name-in-module,missing-class-docstring, missing-module-docstring
+import time
 from math import inf
 from unittest.mock import MagicMock, PropertyMock, patch
 
@@ -17,6 +18,11 @@ def mocked_client(bec_dispatcher):
     # A fresh session has no scan executed; otherwise the auto-generated MagicMock
     # leaks into widgets as scan_item and its mock metadata ends up in device lookups.
     bec_dispatcher.client.queue.scan_storage.current_scan = None
+    bec_dispatcher.client.queue.scan_storage.current_scan_id = []
+    # As in a started client: scans run in the default queue unless a test says otherwise.
+    bec_dispatcher.client.queue.get_default_scan_queue.return_value = "primary"
+    found = bec_dispatcher.client.queue.scan_storage.find_scan_by_ID.return_value
+    found.status_message.info = {"scan_queue": "primary"}
 
     # Ensure isinstance check for Positioner passes
     original_isinstance = isinstance
@@ -211,6 +217,7 @@ def create_dummy_scan_item(
     dummy_scan.scan_id = scan_id
     dummy_scan.scan_number = scan_number
     dummy_scan.status = "open"
+    dummy_scan.start_time = time.time()
     dummy_scan.live_data = dummy_live_data
     dummy_scan.metadata = {
         "bec": {
@@ -229,6 +236,7 @@ def create_dummy_scan_item(
         info={
             "readout_priority": {"monitored": ["bpm4i"], "async": ["async_device"]},
             "scan_report_devices": ["samx"],
+            "scan_queue": "primary",
         },
     )
     return dummy_scan
