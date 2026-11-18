@@ -155,6 +155,19 @@ class WidgetStateManager:
                 self._save_widget_state_qsettings(child, settings, False)
         logger.info(f"Saved state for widget '{widget_name}'")
 
+    @staticmethod
+    def _read_setting(settings: QSettings, name: str):
+        """Read one value, tolerating PySide6 >= 6.12 refusing pickled Python objects.
+
+        PySide6 6.12 no longer unpickles non-builtin Python objects stored by older
+        versions. The resulting error can surface on whichever value() call comes next,
+        so retry once; the unreadable entry itself then reads back as None.
+        """
+        try:
+            return settings.value(name)
+        except RuntimeError:
+            return settings.value(name)
+
     def _load_widget_state_qsettings(
         self, widget: QWidget, settings: QSettings, recursive: bool = True
     ):
@@ -178,10 +191,16 @@ class WidgetStateManager:
         for i in range(meta.propertyCount()):
             prop = meta.property(i)
             name = prop.name()
-            if name in PROPERTY_TO_SKIP:
+            if name in PROPERTY_TO_SKIP or not prop.isWritable() or not prop.isStored():
                 continue
             if settings.contains(name):
-                value = settings.value(name)
+                try:
+                    value = self._read_setting(settings, name)
+                except RuntimeError as exc:
+                    logger.warning(f"Skipping unreadable setting '{widget_name}/{name}': {exc}")
+                    continue
+                if value is None:  # e.g. a pickled object PySide6 >= 6.12 refused to load
+                    continue
                 widget.setProperty(name, value)
         settings.endGroup()
 

@@ -2,7 +2,7 @@ import os
 import tempfile
 
 import pytest
-from qtpy.QtCore import Property
+from qtpy.QtCore import Property, QSettings
 from qtpy.QtWidgets import QCheckBox, QGroupBox, QLineEdit, QVBoxLayout, QWidget
 
 from bec_widgets.utils.widget_state_manager import WidgetStateManager
@@ -279,4 +279,67 @@ def test_skip_parent_settings(qtbot):
     assert child_line_edit_1.text() == "ChangedA"
     assert child_line_edit_2.text() == "ChangedB"
 
+    os.remove(tmp_filename)
+
+
+class _SettingsRaisingOnce:
+    """QSettings stand-in whose first value() call raises, like PySide6 6.12 on a pickled entry."""
+
+    def __init__(self, value):
+        self._value = value
+        self.calls = 0
+
+    def value(self, name):
+        self.calls += 1
+        if self.calls == 1:
+            raise RuntimeError("Failed to deserialize Python object from QDataStream.")
+        return self._value
+
+
+def test_read_setting_retries_once_after_deserialize_error():
+    settings = _SettingsRaisingOnce("restored")
+    assert WidgetStateManager._read_setting(settings, "text") == "restored"
+    assert settings.calls == 2
+
+
+def test_load_skips_unreadable_setting_and_restores_the_rest(test_widget, monkeypatch):
+    manager = WidgetStateManager(test_widget)
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".ini") as tmp_file:
+        tmp_filename = tmp_file.name
+    manager.save_state(tmp_filename)
+
+    child = test_widget.findChild(MyLineEdit, "ChildLineEdit1")
+    child.setText("Changed")
+    child.customColor = "green"
+
+    original_read = WidgetStateManager._read_setting
+
+    def read_setting(settings, name):
+        if name == "customColor":
+            raise RuntimeError("Failed to deserialize Python object from QDataStream.")
+        return original_read(settings, name)
+
+    monkeypatch.setattr(WidgetStateManager, "_read_setting", staticmethod(read_setting))
+    manager.load_state(tmp_filename)
+
+    assert child.text() == "Hello"
+    assert child.customColor == "green"
+    os.remove(tmp_filename)
+
+
+def test_load_ignores_values_that_read_back_as_none(test_widget):
+    manager = WidgetStateManager(test_widget)
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".ini") as tmp_file:
+        tmp_filename = tmp_file.name
+    manager.save_state(tmp_filename)
+
+    child = test_widget.findChild(MyLineEdit, "ChildLineEdit1")
+    child.customColor = "green"
+    settings = QSettings(tmp_filename, QSettings.IniFormat)
+    settings.setValue(f"{manager._get_full_widget_name(child)}/customColor", None)
+    settings.sync()
+
+    manager.load_state(tmp_filename)
+
+    assert child.customColor == "green"
     os.remove(tmp_filename)
