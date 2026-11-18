@@ -10,8 +10,8 @@ classifiers = [
 ]
 dependencies = [
   "PyJWT~=2.9",
-  "PySide6==6.11.1",
-  "PySide6-QtAds==5.0.0",
+  "PySide6==6.12.0",
+  "PySide6-QtAds==5.1.1.1",
   "bec_ipython_client>=4.5",       # needed for jupyter console
   "bec_lib>=4.14.1",               # the first release with the fake redis test helpers
   "bec_material_icons~=0.1",
@@ -56,7 +56,7 @@ dev = [
   "watchdog~=6.0",
   "pre_commit~=4.2",
 ]
-qtermwidget = ["pyside6_qtermwidget==0.6.6.11.1"]
+qtermwidget = ["pyside6_qtermwidget==0.7.6.12.0"]
 
 
 [build-system]
