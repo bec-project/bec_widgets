@@ -212,3 +212,11 @@ def test_progressbar_warning_state_has_own_color_and_persists_on_value_update(pr
         progressbar.progressbar.palette().color(QPalette.ColorRole.Highlight)
         == progressbar._state_colors[ProgressState.WARNING]
     )
+
+
+def test_progressbar_state_is_not_stored_in_profiles(progressbar):
+    # PySide6 >= 6.12 cannot read pickled enums back from QSettings, so the state stays out of profiles.
+    meta = progressbar.metaObject()
+    prop = meta.property(meta.indexOfProperty("state"))
+    assert prop.isValid()
+    assert not prop.isStored()
