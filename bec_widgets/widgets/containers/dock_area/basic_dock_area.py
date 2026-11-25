@@ -107,6 +107,9 @@ class DockAreaWidget(BECWidget, QWidget):
 
     RPC = True
     PLUGIN = False
+    # Cards variant: canvas around the outer cards and room around the tab labels (l, t, r, b)
+    CARDS_OUTER_MARGIN = 8
+    CARDS_TAB_MARGINS = (10, 0, 4, 0)
     USER_ACCESS = [
         "new",
         "dock_map",
@@ -167,6 +170,10 @@ class DockAreaWidget(BECWidget, QWidget):
         self.dock_manager.setColorSchemeMode(CDockManager.ColorSchemeMode.Light)
         self.dock_manager.setStyleSheet("")
         self.dock_manager.setProperty("variant", variant)
+        self._variant = variant
+        if variant == "cards":
+            # The manager paints the canvas; the margin keeps it visible around the outer cards.
+            self.dock_manager.layout().setContentsMargins(*(self.CARDS_OUTER_MARGIN,) * 4)
 
         self._locked = False
         self._default_add_direction = (
@@ -177,6 +184,7 @@ class DockAreaWidget(BECWidget, QWidget):
 
         self._root_layout.addWidget(self.dock_manager, 1)
         self._install_manager_parent_guards()
+        self._install_cards_tab_padding()
 
     ################################################################################
     # Dock Utility Helpers
@@ -318,6 +326,27 @@ class DockAreaWidget(BECWidget, QWidget):
             return self._wrap_close_candidate(candidate, widget)
 
         return lambda dock: self._default_close_handler(dock, widget)
+
+    def _install_cards_tab_padding(self) -> None:
+        """Give dock tabs of the cards variant room around their label.
+
+        Qt ADS sizes a tab once from its layout and ignores QSS padding, so wider QSS padding
+        would cut the label. The margins go on the tab layout instead, for every dock added
+        later (profile restores included) and for those already present.
+        """
+        if self._variant != "cards":
+            return
+        self.dock_manager.dockWidgetAdded.connect(self._apply_cards_tab_padding)
+        for dock in self.dock_manager.dockWidgetsMap().values():
+            self._apply_cards_tab_padding(dock)
+
+    def _apply_cards_tab_padding(self, dock: CDockWidget) -> None:
+        if dock is None or not isValid(dock):
+            return
+        tab = dock.tabWidget()
+        layout = tab.layout() if tab is not None else None
+        if layout is not None:
+            layout.setContentsMargins(*self.CARDS_TAB_MARGINS)
 
     def _install_manager_parent_guards(self) -> None:
         """
