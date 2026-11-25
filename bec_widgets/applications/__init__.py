@@ -5,3 +5,7 @@ QtAds.CDockManager.setConfigFlag(QtAds.CDockManager.eConfigFlag.FocusHighlightin
 QtAds.CDockManager.setConfigFlag(
     QtAds.CDockManager.eConfigFlag.RetainTabSizeWhenCloseButtonHidden, True
 )
+# The tabs menu arrow only shows when the tabs of an area overflow
+QtAds.CDockManager.setConfigFlag(
+    QtAds.CDockManager.eConfigFlag.DockAreaDynamicTabsMenuButtonVisibility, True
+)
