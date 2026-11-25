@@ -192,6 +192,9 @@ class _BeamlineStatePillDelegate(QStyledItemDelegate):
     """Delegate providing persistent editors: a pill for state rows, a header widget for headers."""
 
     HEADER_HEIGHT = 26
+    # Vertical space each row keeps above and below itself, as the list's spacing did, without
+    # the spacing's side padding.
+    ROW_PADDING = 6
 
     def __init__(self, manager: "BeamlineStateManager") -> None:
         super().__init__(manager)
@@ -239,16 +242,16 @@ class _BeamlineStatePillDelegate(QStyledItemDelegate):
     def updateEditorGeometry(  # noqa: N802
         self, editor: QWidget, option: QStyleOptionViewItem, _index: QModelIndex
     ) -> None:
-        editor.setGeometry(option.rect)
+        editor.setGeometry(option.rect.adjusted(0, self.ROW_PADDING, 0, -self.ROW_PADDING))
 
     def sizeHint(self, option: QStyleOptionViewItem, index: QModelIndex) -> QSize:  # noqa: N802
         if index.data(_BeamlineStateListModel.HeaderRole) is not None:
-            return QSize(120, self.HEADER_HEIGHT)
+            return QSize(120, self.HEADER_HEIGHT + 2 * self.ROW_PADDING)
         name = index.data(_BeamlineStateListModel.NameRole)
         pill = self._manager._state_pills.get(str(name))
         if pill is not None:
-            return pill.sizeHint()
-        return QSize(120, 58)
+            return pill.sizeHint() + QSize(0, 2 * self.ROW_PADDING)
+        return QSize(120, 58 + 2 * self.ROW_PADDING)
 
     def destroyEditor(self, editor: QWidget, index: QModelIndex) -> None:  # noqa: N802
         if isinstance(editor, _BeamlineStateSectionHeader):
@@ -273,7 +276,6 @@ class _BeamlineStateListView(QListView):
         self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setFrameShape(QListView.Shape.NoFrame)
-        self.setSpacing(6)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setStyleSheet(
             "QListView#beamline_state_pill_view {"
@@ -354,7 +356,7 @@ class BeamlineStateManager(BECWidget, QWidget):
         self._view.setItemDelegate(self._delegate)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setContentsMargins(4, 8, 4, 8)
         layout.setSpacing(6)
         layout.addWidget(self._toolbar)
         layout.addWidget(self._empty_label)
