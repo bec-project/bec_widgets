@@ -9,3 +9,8 @@ QtAds.CDockManager.setConfigFlag(
 QtAds.CDockManager.setConfigFlag(
     QtAds.CDockManager.eConfigFlag.DockAreaDynamicTabsMenuButtonVisibility, True
 )
+# Dragging a dock shows its content and follows the target area instead of a fixed frame
+QtAds.CDockManager.setConfigFlag(QtAds.CDockManager.eConfigFlag.DragPreviewIsDynamic, True)
+QtAds.CDockManager.setConfigFlag(QtAds.CDockManager.eConfigFlag.DragPreviewShowsContentPixmap, True)
+# Splitters resize the docks live while dragging, not after release
+QtAds.CDockManager.setConfigFlag(QtAds.CDockManager.eConfigFlag.OpaqueSplitterResize, True)
