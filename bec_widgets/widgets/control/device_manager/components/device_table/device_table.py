@@ -485,6 +485,8 @@ class DeviceTable(BECWidget, QtWidgets.QWidget):
 
         # Hide vertical header
         self.table.verticalHeader().setVisible(False)
+        # No row header: the theme lets the column header band follow the rounded frame
+        self.table.setProperty("rowHeader", "hidden")
 
         # Column resize policies
         header = self.table.horizontalHeader()
