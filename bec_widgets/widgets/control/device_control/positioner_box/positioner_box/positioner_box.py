@@ -7,7 +7,7 @@ import os
 from bec_lib.device import Positioner
 from bec_lib.logger import bec_logger
 from bec_qthemes import material_icon
-from qtpy.QtCore import Qt, Signal
+from qtpy.QtCore import QEvent, Qt, Signal
 from qtpy.QtGui import QDoubleValidator
 from qtpy.QtWidgets import QDoubleSpinBox
 
@@ -56,6 +56,33 @@ class PositionerBox(PositionerBoxBase):
         self.init_ui()
         self.device = device
 
+    def _fit_device_box(self) -> None:
+        """Give the device box its designed size, grown to the size its content needs.
+
+        The content needs more room when the group box style insets it further (a title inside
+        the panel), when the platform's fields are taller or when a device widens the fields.
+        """
+        db = self.ui.device_box
+        needed = db.minimumSizeHint()
+        width = max(self.dimensions[1], needed.width())
+        height = max(self.dimensions[0], needed.height())
+        if (db.minimumWidth(), db.minimumHeight()) != (width, height) or db.maximumSize() != (
+            db.minimumSize()
+        ):
+            db.setFixedSize(width, height)
+
+    def eventFilter(self, watched, event):  # pylint: disable=invalid-name
+        """Refit the device box whenever its layout changes (theme, fonts, device).
+
+        Hidden widgets get no layout requests, so it also refits when the box is shown.
+        """
+        if watched is self.ui.device_box and event.type() in (
+            QEvent.Type.LayoutRequest,
+            QEvent.Type.Show,
+        ):
+            self._fit_device_box()
+        return super().eventFilter(watched, event)
+
     def init_ui(self):
         """Init the ui"""
         self.device_changed.connect(self.on_device_change)
@@ -73,10 +100,9 @@ class PositionerBox(PositionerBoxBase):
             max(ui_min_size.height(), ui_min_hint.height()),
         )
 
-        # fix the size of the device box
-        db = self.ui.device_box
-        db.setFixedHeight(self.dimensions[0])
-        db.setFixedWidth(self.dimensions[1])
+        # Fix the size of the device box, but never below what its content needs
+        self._fit_device_box()
+        self.ui.device_box.installEventFilter(self)
 
         self.ui.step_size.setStepType(QDoubleSpinBox.AdaptiveDecimalStepType)
         # the button stops the motor and leaves the scan queue alone

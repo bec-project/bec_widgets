@@ -66,6 +66,20 @@ def test_positioner_box(positioner_box):
     assert positioner_box.ui.step_size.value() == 10**-precision * 10
 
 
+def test_positioner_box_device_box_fits_its_content(positioner_box, qtbot):
+    """The fixed device box grows when the group box style needs more room than designed."""
+    positioner_box.show()
+    qtbot.waitExposed(positioner_box)
+    box = positioner_box.ui.device_box
+    assert box.width() >= max(positioner_box.dimensions[1], box.minimumSizeHint().width())
+    assert box.height() >= max(positioner_box.dimensions[0], box.minimumSizeHint().height())
+
+    box.setStyleSheet("QGroupBox { padding: 60px 30px 30px 30px; }")
+    qtbot.waitUntil(lambda: box.height() >= box.minimumSizeHint().height(), timeout=1000)
+    assert box.width() >= box.minimumSizeHint().width()
+    assert box.height() > positioner_box.dimensions[0]
+
+
 def test_positioner_box_update_limits(positioner_box):
     """Test update of limits"""
     positioner_box._limits = None
