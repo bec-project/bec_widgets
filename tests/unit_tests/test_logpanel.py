@@ -79,6 +79,12 @@ def test_log_panel_init(qtbot, log_panel: LogPanel):
     assert log_panel
 
 
+def test_log_panel_marks_the_missing_row_header_for_the_theme(log_panel: LogPanel):
+    """The theme keys the rounded header band on this property."""
+    assert not log_panel._table.verticalHeader().isVisibleTo(log_panel._table)
+    assert log_panel._table.property("rowHeader") == "hidden"
+
+
 def test_log_panel_filters(qtbot, log_panel: LogPanel):
     assert log_panel._proxy.rowCount() == 3
     # Service filter
