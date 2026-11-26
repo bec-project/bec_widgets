@@ -67,6 +67,17 @@ def _normalize_dap_selection(
     return "GaussianModel", []
 
 
+def _show_text_start(combo: QComboBox) -> None:
+    """Keep the start of an editable combo's text in view.
+
+    The line edit scrolls to keep its cursor (at the end of the text) visible; while the cell is
+    still narrow during the first layout that hides the start of a long name for good.
+    """
+    line_edit = combo.lineEdit()
+    if line_edit is not None:
+        line_edit.setCursorPosition(0)
+
+
 class CompositeModelDialog(QDialog):
     """Dialog to choose additional fit models for a composite DAP fit."""
 
@@ -125,6 +136,8 @@ class CompositeModelDialog(QDialog):
 
 class CurveRow(QTreeWidgetItem):
     DELETE_BUTTON_COLOR = "#CC181E"
+    # Leads the Device cell of a DAP row: the row belongs to the curve above it
+    DAP_CONNECTOR = "\u2514"
     """A unified row that can represent either a device or a DAP curve.
 
     Columns:
@@ -190,7 +203,7 @@ class CurveRow(QTreeWidgetItem):
         """Create the actions widget in column 0, including a delete button and maybe 'Add DAP'."""
         self.actions_widget = QWidget()
         actions_layout = QHBoxLayout(self.actions_widget)
-        actions_layout.setContentsMargins(0, 0, 0, 0)
+        actions_layout.setContentsMargins(4, 0, 4, 0)
         actions_layout.setSpacing(0)
 
         # Delete button
@@ -204,6 +217,7 @@ class CurveRow(QTreeWidgetItem):
             self.add_dap_button.setToolTip("Add DAP")
             self.add_dap_button.clicked.connect(lambda: self.add_dap_row())
             actions_layout.addWidget(self.add_dap_button)
+        actions_layout.addStretch(1)
         self.update_icons()
 
         self.tree.setItemWidget(self, 0, self.actions_widget)
@@ -259,11 +273,14 @@ class CurveRow(QTreeWidgetItem):
                         # If no enabled item is found, set to the first item
                         self.entry_edit.setCurrentIndex(0)
 
+            _show_text_start(self.device_edit)
+            _show_text_start(self.entry_edit)
             self.tree.setItemWidget(self, 1, self.device_edit)
             self.tree.setItemWidget(self, 2, self.entry_edit)
         else:
-            # DAP row: column1= "Model" label, column2= DapComboBox
-            self.label_widget = QLabel("Model")
+            # DAP row: column1= "Model" label (with a connector to its curve), column2= DapComboBox
+            self.label_widget = QLabel(f"{self.DAP_CONNECTOR} Model")
+            self.label_widget.setToolTip("Fit of the curve above")
             self.tree.setItemWidget(self, 1, self.label_widget)
             self.dap_combo = DapComboBox(parent=self.tree)
             self.dap_combo.populate_fit_model_combobox()
@@ -277,6 +294,7 @@ class CurveRow(QTreeWidgetItem):
             dap_value = self.config.signal.dap if self.config.signal else None
             primary_model, composite_models = _normalize_dap_selection(dap_value)
             self.dap_combo.select_fit_model(primary_model)
+            _show_text_start(self.dap_combo)
             self.composite_models = composite_models
             self._update_composite_button_text()
 
@@ -626,6 +644,12 @@ class CurveTree(BECWidget, QWidget):
     def _init_tree(self):
         """Initialize the QTreeWidget with 8 columns and compact widths."""
         self.tree = QTreeWidget()
+        # A grid: the editors fill their cells (styled by the theme's variant="grid" rules)
+        self.tree.setProperty("variant", "grid")
+        # No branch strip and no indent: every row starts at the left edge, so the grid lines run
+        # the full width and the actions line up. DAP rows show their nesting in the Device cell.
+        self.tree.setRootIsDecorated(False)
+        self.tree.setIndentation(0)
         self.tree.setColumnCount(8)
         self.tree.setHeaderLabels(
             ["Actions", "Device", "Signal", "Scan #", "Color", "Style", "Width", "Symbol"]
@@ -635,12 +659,13 @@ class CurveTree(BECWidget, QWidget):
         for idx in range(self.tree.columnCount()):
             if idx in (1, 2):  # Device name and entry should stretch
                 header.setSectionResizeMode(idx, QHeaderView.Stretch)
+            elif idx == 0:  # Actions: as wide as its buttons (or its title), with a small gap
+                header.setSectionResizeMode(idx, QHeaderView.ResizeToContents)
             else:
                 header.setSectionResizeMode(idx, QHeaderView.Fixed)
         header.setStretchLastSection(False)
-        self.tree.setColumnWidth(0, 90)
-        self.tree.setColumnWidth(4, 70)
-        self.tree.setColumnWidth(5, 80)
+        self.tree.setColumnWidth(4, 84)
+        self.tree.setColumnWidth(5, 90)
         self.tree.setColumnWidth(6, 50)
         self.tree.setColumnWidth(7, 50)
 
