@@ -45,7 +45,8 @@ def drop_rect(target: QRect, area, container: bool) -> QRect | None:
     Return the part of ``target`` a dock dropped on ``area`` will take.
 
     Uses the split ADS itself previews: a third of the window for the outer edges, half of a dock
-    area for its sides, the whole area for a tab.
+    area for its sides, the whole target for a tab (a window with a single dock area offers that
+    in its own overlay).
 
     Args:
         target(QRect): The overlay's target in global coordinates (window or dock area).
@@ -65,7 +66,7 @@ def drop_rect(target: QRect, area, container: bool) -> QRect | None:
         r.setHeight(round(target.height() / factor))
     elif area == QtAds.DockWidgetArea.BottomDockWidgetArea:
         r.setTop(target.top() + round(target.height() * (1 - 1 / factor)))
-    elif area == _CENTER and not container:
+    elif area == _CENTER:
         pass
     else:
         return None
@@ -78,18 +79,19 @@ def drop_label(area, target_title: str | None, container: bool) -> str | None:
 
     Args:
         area: The ADS ``DockWidgetArea`` under the cursor.
-        target_title(str | None): Title of the dock the area belongs to (dock-area overlay).
+        target_title(str | None): Title of the dock the drop goes into (used for tabs and for
+            the sides of a dock area).
         container(bool): True for the window-edge overlay.
 
     Returns:
         str | None: The label, or None when nothing is dropped.
     """
-    if container:
-        side = _SIDES.get(area)
-        return f"{side} of window" if side else None
     name = target_title or "dock"
     if area == _CENTER:
         return f"Tab in {name}"
+    if container:
+        side = _SIDES.get(area)
+        return f"{side} of window" if side else None
     side = _SIDES.get(area)
     return f"{side} of {name}" if side else None
 
@@ -248,7 +250,9 @@ class DockDropPreview(QObject):
                 continue
             target = QRect(overlay.mapToGlobal(QPoint(0, 0)), overlay.size())
             rect = drop_rect(target, area, container)
-            title = None if container else self._area_title(overlay)
+            # A window with one dock area tabs into that area, which the area overlay covers
+            title_overlay = self._area_overlay if area == _CENTER else overlay
+            title = None if container and area != _CENTER else self._area_title(title_overlay)
             label = drop_label(area, title, container)
             if rect is not None and label is not None:
                 return rect, label
