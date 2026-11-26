@@ -64,6 +64,12 @@ class ScanControl(BECWidget, QWidget):
     RECENT_SCAN_HISTORY_COUNT = 50
     MAX_HISTORY_LOOKBACK = 500
     LAST_SCAN_FETCH_TIMEOUT_MS = 30_000
+    # Pixels between the rows at the top (scan selector, restore button, start/stop)
+    ROW_SPACING = 8
+    # Pixels between the top rows and between the group boxes
+    SECTION_SPACING = 10
+    # Extra pixels below start/stop, so the first group box sits a little further away
+    SECTION_SPACING_AFTER_CONTROLS = 2
 
     scan_started = Signal()
     scan_selected = Signal(str)
@@ -95,6 +101,7 @@ class ScanControl(BECWidget, QWidget):
         # Main layout
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(5, 5, 5, 5)
+        self.layout.setSpacing(self.SECTION_SPACING)
         self.layout.setAlignment(Qt.AlignTop)
         self.arg_box = None
         self.kwarg_boxes = []
@@ -137,13 +144,30 @@ class ScanControl(BECWidget, QWidget):
         # Create and set main layout
         self._init_UI()
 
+    @classmethod
+    def _tighten_rows(
+        cls, layout: QVBoxLayout | QHBoxLayout, *, keep_top: bool = False, bottom: int = 0
+    ) -> None:
+        """Replace the style's vertical margins of a row layout, keeping its side inset.
+
+        Args:
+            layout: Layout of one of the rows above the group boxes.
+            keep_top: Keep the style's top margin (the inset below the dock title bar).
+            bottom: Bottom margin in pixels.
+        """
+        margins = layout.contentsMargins()
+        top = margins.top() if keep_top else 0
+        layout.setContentsMargins(margins.left(), top, margins.right(), bottom)
+        layout.setSpacing(cls.ROW_SPACING)
+
     def _init_UI(self):
         """
         Initializes the UI of the scan control widget. Create the top box for scan selection and populate scans to main combobox.
         """
         # Scan selection box
         self.scan_selection_group = QWidget(self)
-        QVBoxLayout(self.scan_selection_group)
+        selection_group_layout = QVBoxLayout(self.scan_selection_group)
+        self._tighten_rows(selection_group_layout, keep_top=True)
         scan_selection_layout = QHBoxLayout()
         self.comboBox_scan_selection_label = QLabel("Scan:", self.scan_selection_group)
         self.comboBox_scan_selection = QComboBox(self.scan_selection_group)
@@ -189,6 +213,8 @@ class ScanControl(BECWidget, QWidget):
             QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed
         )
         self.button_layout = QHBoxLayout(self.scan_control_group)
+        # The extra bottom margin separates the controls from the first group box below
+        self._tighten_rows(self.button_layout, bottom=self.SECTION_SPACING_AFTER_CONTROLS)
         self.button_run_scan = QPushButton("Start", self.scan_control_group)
         self.button_run_scan.setProperty("variant", "success")
         self.button_stop_scan = StopButton(parent=self.scan_control_group)
