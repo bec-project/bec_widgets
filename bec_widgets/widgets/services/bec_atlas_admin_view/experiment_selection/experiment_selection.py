@@ -171,6 +171,8 @@ class ExperimentSelection(QWidget):
         self._table.setHorizontalHeaderLabels(list(self._headers.values()))
         vh = self._table.verticalHeader()
         vh.setVisible(False)
+        # No row header: the theme lets the column header band follow the rounded frame
+        self._table.setProperty("rowHeader", "hidden")
         vh.setDefaultSectionSize(vh.minimumSectionSize())
         self._table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
