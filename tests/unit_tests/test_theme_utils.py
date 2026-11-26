@@ -2,7 +2,7 @@ from unittest import mock
 
 from qtpy.QtCore import QSize
 from qtpy.QtGui import QColor, QIcon
-from qtpy.QtWidgets import QWidget
+from qtpy.QtWidgets import QApplication, QWidget
 
 from bec_widgets.utils.theme_utils import crisp_icon, crisp_pixmap, css, theme_colors
 
@@ -20,6 +20,20 @@ def test_crisp_icons_render_at_the_device_pixel_ratio(qtbot):
     disabled = icon.pixmap(QSize(18, 18), 2.0, QIcon.Mode.Disabled).toImage()
     assert normal.size() == QSize(36, 36)
     assert normal != disabled
+
+
+def test_crisp_pixmap_applies_the_ratio_once_on_hidpi_applications(qtbot):
+    """The icon keeps its logical size when the application itself runs at ratio 2."""
+    host = QWidget()
+    qtbot.addWidget(host)
+    app = QApplication.instance()
+    with (
+        mock.patch.object(host, "devicePixelRatioF", return_value=2.0),
+        mock.patch.object(app, "devicePixelRatio", return_value=2.0),
+    ):
+        pixmap = crisp_pixmap("check_circle", 16, QColor("green"), filled=True, widget=host)
+    assert pixmap.size() == QSize(32, 32)
+    assert pixmap.deviceIndependentSize().toSize() == QSize(16, 16)
 
 
 def test_theme_colors_and_css(qtbot):
