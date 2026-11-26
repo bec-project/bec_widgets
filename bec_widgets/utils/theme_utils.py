@@ -5,7 +5,7 @@ Theme colours and HiDPI-sharp material icons for widgets that paint or style the
 from __future__ import annotations
 
 from bec_qthemes import material_icon
-from qtpy.QtCore import QEvent
+from qtpy.QtCore import QEvent, QSize
 from qtpy.QtGui import QColor, QGuiApplication, QIcon, QPixmap
 from qtpy.QtWidgets import QApplication, QWidget
 
@@ -75,8 +75,8 @@ def crisp_pixmap(
     name: str, size: int, color: QColor, filled: bool = False, widget: QWidget | None = None
 ) -> QPixmap:
     """
-    A material icon rendered at the screen's device pixel ratio, so it is sharp on HiDPI
-    screens. bec_qthemes renders at the logical size only, which Qt then upscales.
+    A material icon rendered at the device pixel ratio of the widget's screen, so it is sharp
+    on HiDPI screens, also when that ratio differs from the application's.
 
     Args:
         name(str): Material icon name.
@@ -89,9 +89,10 @@ def crisp_pixmap(
     key = (name, size, QColor(color).name(QColor.NameFormat.HexArgb), filled, dpr)
     pixmap = _PIXMAPS.get(key)
     if pixmap is None:
-        device_size = max(1, round(size * dpr))
-        pixmap = material_icon(name, size=(device_size, device_size), color=color, filled=filled)
-        pixmap.setDevicePixelRatio(dpr)
+        # Render through the icon so the ratio is applied exactly once: newer bec_qthemes render
+        # material_icon pixmaps at the application's ratio themselves
+        icon = material_icon(name, color=color, filled=filled, convert_to_pixmap=False)
+        pixmap = icon.pixmap(QSize(size, size), dpr)
         _PIXMAPS[key] = pixmap
     return pixmap
 
