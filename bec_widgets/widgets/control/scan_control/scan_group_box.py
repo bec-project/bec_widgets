@@ -11,7 +11,6 @@ from qtpy.QtWidgets import (
     QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -22,6 +21,7 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
+from bec_widgets.utils.collapsible_group_box import CollapsibleGroupBox
 from bec_widgets.utils.flow_layout import FlowLayoutWidget
 from bec_widgets.utils.scan_arg_metadata import (
     apply_numeric_limits,
@@ -171,7 +171,7 @@ class ScanCheckBox(QCheckBox):
             self.setChecked(default)
 
 
-class ScanGroupBox(QGroupBox):
+class ScanGroupBox(CollapsibleGroupBox):
     WIDGET_HANDLER = {
         ScanArgType.DEVICE: DeviceComboBox,
         ScanArgType.DEVICEBASE: DeviceComboBox,
@@ -198,7 +198,7 @@ class ScanGroupBox(QGroupBox):
         self.box_type = box_type
         self._hide_add_remove_buttons = False
 
-        self._root_layout = QVBoxLayout(self)
+        self._root_layout = QVBoxLayout(self.body)
         self._root_layout.setContentsMargins(6, 6, 6, 6)
         hbox_layout = QHBoxLayout()
         self._root_layout.addLayout(hbox_layout)
@@ -235,7 +235,7 @@ class ScanGroupBox(QGroupBox):
         self.button_remove_bundle.clicked.connect(self.remove_widget_bundle)
 
     # NOTE: no sizing overrides are needed. Qt propagates height-for-width natively
-    # (FlowLayout -> FlowLayoutWidget -> QVBoxLayout -> QGroupBox): QWidgetItem consults
+    # (FlowLayout -> FlowLayoutWidget -> QVBoxLayout -> body -> QGroupBox): QWidgetItem consults
     # layout()->totalHeightForWidth(), which already includes the title-aware group box
     # margins. Host layouts should top-align or stretch below the box; ScanControl uses
     # layout.setAlignment(Qt.AlignTop).
@@ -251,6 +251,8 @@ class ScanGroupBox(QGroupBox):
         box_name = config.get("name", "ScanGroupBox")
         self.inputs = config.get("inputs", {})
         self.setTitle(box_name)
+        # Folded or open like the last box with this title, while the app runs
+        self.set_state_key(f"scan_control/{box_name}")
 
         if self.box_type == "args":
             min_bundle = self.config.get("min", 1)
