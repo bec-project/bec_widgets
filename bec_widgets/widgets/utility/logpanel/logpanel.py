@@ -515,6 +515,8 @@ class BecLogTableView(QTableView):
         header.customContextMenuRequested.connect(self._show_header_menu)
         self.setHorizontalHeader(header)
         self.verticalHeader().hide()
+        # No row header: the theme lets the column header band follow the rounded frame
+        self.setProperty("rowHeader", "hidden")
         self.setShowGrid(False)
         self.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
         self.apply_font(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
