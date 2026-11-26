@@ -15,7 +15,7 @@ dependencies = [
   "bec_ipython_client>=4.5",       # needed for jupyter console
   "bec_lib>=4.9",                  # the first release with bec_lib.data_api
   "bec_material_icons~=0.1",
-  "bec_qthemes~=1.0, >=1.4.0",
+  "bec_qthemes~=1.0, >=1.5.0",
   "copier~=9.7",
   "darkdetect~=0.8",
   "markdown~=3.9",
