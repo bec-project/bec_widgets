@@ -15,7 +15,6 @@ from qtpy.QtWidgets import (
     QComboBox,
     QCompleter,
     QDialog,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -27,6 +26,7 @@ from qtpy.QtWidgets import (
 
 from bec_widgets.utils.bec_connector import ConnectionConfig
 from bec_widgets.utils.bec_widget import BECWidget
+from bec_widgets.utils.collapsible_group_box import CollapsibleGroupBox
 from bec_widgets.utils.colors import apply_theme
 from bec_widgets.utils.error_popups import SafeProperty, SafeSlot
 from bec_widgets.widgets.control.buttons.stop_button.stop_button import StopButton
@@ -221,9 +221,11 @@ class ScanControl(BECWidget, QWidget):
 
     def _add_metadata_form(self):
         # Wrap metadata form in a group box
-        self._metadata_group = QGroupBox("Scan Metadata", self)
+        self._metadata_group = CollapsibleGroupBox(
+            "Scan Metadata", self, state_key="scan_control/Scan Metadata"
+        )
         self._metadata_group.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
-        metadata_layout = QVBoxLayout(self._metadata_group)
+        metadata_layout = QVBoxLayout(self._metadata_group.body)
         metadata_layout.addWidget(self._metadata_form)
 
         self.layout.addWidget(self._metadata_group)

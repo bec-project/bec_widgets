@@ -259,6 +259,7 @@ class PydanticWidgetForm(QWidget):
         allow_extra_fields: bool = False,
         extra_fields_title: str = "Additional fields",
         extra_fields_hint: str = "",
+        extra_fields_collapsed: bool = False,
         mark_required: bool = False,
         required_start_empty: bool = False,
         show_field_errors: bool = False,
@@ -277,6 +278,8 @@ class PydanticWidgetForm(QWidget):
                 ``extra="allow"``.
             extra_fields_title: Heading of the extra fields editor.
             extra_fields_hint: Hint shown in the extra fields editor while it is empty.
+            extra_fields_collapsed: Start the extra fields section folded down to its title
+                row. It opens by itself when it gets entries or errors.
             mark_required: Append ``*`` to the labels of fields without a default.
             required_start_empty: Leave required fields without a default empty (blank
                 text and numbers, no choice for yes/no) and treat an empty one as a
@@ -300,7 +303,10 @@ class PydanticWidgetForm(QWidget):
         self._extra_section: ExtraFieldsSection | None = None
         if allow_extra_fields:
             self._extra_section = ExtraFieldsSection(
-                self, title=extra_fields_title, empty_text=extra_fields_hint
+                self,
+                title=extra_fields_title,
+                empty_text=extra_fields_hint,
+                collapsed=extra_fields_collapsed,
             )
             self._extra_section.editor.changed.connect(self.changed)
 
@@ -415,6 +421,8 @@ class PydanticWidgetForm(QWidget):
         if self._extra_section is None:
             return
         self._extra_section.editor.set_value(data)
+        if data:
+            self._extra_section.set_collapsed(False, animate=False)
 
     def set_model(self, model: type[BaseModel], data: dict[str, Any] | None = None) -> None:
         """Replace the active model and rebuild the form.
