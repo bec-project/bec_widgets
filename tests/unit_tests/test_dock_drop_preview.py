@@ -24,6 +24,7 @@ TARGET = QRect(100, 50, 600, 300)
         (Area.RightDockWidgetArea, True, QRect(500, 50, 200, 300)),
         (Area.TopDockWidgetArea, True, QRect(100, 50, 600, 100)),
         (Area.BottomDockWidgetArea, True, QRect(100, 250, 600, 100)),
+        (Area.CenterDockWidgetArea, True, TARGET),
     ],
 )
 def test_drop_rect_matches_the_ads_split(area, container, expected):
@@ -35,7 +36,6 @@ def test_drop_rect_matches_the_ads_split(area, container, expected):
     [
         (Area.InvalidDockWidgetArea, False),
         (Area.InvalidDockWidgetArea, True),
-        (Area.CenterDockWidgetArea, True),
         (Area.LeftAutoHideArea, False),
     ],
 )
@@ -53,6 +53,7 @@ def test_drop_rect_is_none_without_a_drop(area, container):
         (Area.RightDockWidgetArea, None, False, "Right of dock"),
         (Area.TopDockWidgetArea, None, True, "Top of window"),
         (Area.BottomDockWidgetArea, "ignored", True, "Bottom of window"),
+        (Area.CenterDockWidgetArea, "Waveform", True, "Tab in Waveform"),
     ],
 )
 def test_drop_label(area, title, container, expected):

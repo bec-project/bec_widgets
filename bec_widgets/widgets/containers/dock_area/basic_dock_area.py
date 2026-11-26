@@ -19,6 +19,7 @@ from bec_widgets.utils.property_editor import PropertyEditor
 from bec_widgets.utils.rpc_widget_handler import widget_handler
 from bec_widgets.utils.toolbars.actions import MaterialIconAction
 from bec_widgets.widgets.containers.dock_area.drop_preview import DockDropPreview
+from bec_widgets.widgets.containers.dock_area.drop_zones import DockDropZones
 from bec_widgets.widgets.containers.qt_ads import (
     CDockAreaWidget,
     CDockManager,
@@ -188,6 +189,8 @@ class DockAreaWidget(BECWidget, QWidget):
         self._install_cards_tab_padding()
         # Rounded, animated drop target while a dock is dragged (replaces the flat ADS rectangle)
         self._drop_preview = DockDropPreview(self.dock_manager, parent=self)
+        # Dock on release anywhere in a side quarter or a window edge, not only on the icons
+        self._drop_zones = DockDropZones(self.dock_manager, parent=self)
 
     ################################################################################
     # Dock Utility Helpers
@@ -1601,6 +1604,7 @@ class DockAreaWidget(BECWidget, QWidget):
         destructor from interacting badly with dock widgets that are deleted outside of it.
         """
         self._drop_preview.cleanup()
+        self._drop_zones.cleanup()
         self.delete_all()
         super().cleanup()
 
