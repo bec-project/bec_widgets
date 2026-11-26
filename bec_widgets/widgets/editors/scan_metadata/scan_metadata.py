@@ -82,6 +82,7 @@ class ScanMetadata(BECWidget, QWidget):
             allow_extra_fields=True,
             extra_fields_title="Additional metadata",
             extra_fields_hint="Store extra information with the scan as key-value pairs.",
+            extra_fields_collapsed=True,
             mark_required=True,
             required_start_empty=True,
             show_field_errors=True,
