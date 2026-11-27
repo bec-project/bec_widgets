@@ -64,7 +64,6 @@ class LMFitDialog(BECWidget, QWidget):
         self._active_actions = []
         self._enable_actions = True
         self._move_buttons = []
-        self._accent_colors = get_accent_colors()
         self.action_buttons = {}
         self._hide_curve_selection = False
         self._hide_summary = False
@@ -305,16 +304,34 @@ class LMFitDialog(BECWidget, QWidget):
                     button.setEnabled(True)
                 else:
                     button.setEnabled(False)
-                button.setStyleSheet(f"""
-                    QPushButton:enabled {{ background-color: {self._accent_colors.success.name()};color: white; }} 
-                    QPushButton:disabled {{ background-color: grey;color: white; }}
-                    """)
+                button.setStyleSheet(self._move_button_style())
                 self.action_buttons[param_name] = button
                 layout = QVBoxLayout()
                 layout.addWidget(self.action_buttons[param_name])
                 layout.setContentsMargins(0, 0, 0, 0)
                 widget.setLayout(layout)
                 self.ui.param_tree.setItemWidget(tree_item, 3, widget)
+
+    @staticmethod
+    def _move_button_style() -> str:
+        """Style sheet of the "Move" buttons, in the success colour of the current theme."""
+        success = get_accent_colors().success.name()
+        return (
+            f"QPushButton:enabled {{ background-color: {success}; color: white; }}"
+            "QPushButton:disabled { background-color: grey; color: white; }"
+        )
+
+    @SafeSlot(str)
+    def apply_theme(self, theme: str):
+        """Recolour the "Move" buttons for the new theme.
+
+        Args:
+            theme (str): The name of the new theme.
+        """
+        style = self._move_button_style()
+        for button in self.action_buttons.values():
+            if button is not None and shiboken6.isValid(button):
+                button.setStyleSheet(style)
 
     def _create_move_action(self, param_name: str, param_value: float) -> callable:
         """Create a move action for the given parameter name and value.

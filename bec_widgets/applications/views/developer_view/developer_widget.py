@@ -293,15 +293,25 @@ class DeveloperWidget(DockAreaWidget):
         if "shared" in scope:
             self.monaco.set_file_readonly(file_name, True)
 
-        # Add appropriate icon based on file type
+        self._set_file_icon(file_name, scope)
+
+    def _set_file_icon(self, file_name: str, scope: str):
+        """Set the tab icon of a script or macro file in the current theme's text colour."""
         if "script" in scope:
-            # Use script icon for script files
-            icon = material_icon("script", size=(24, 24))
-            self.monaco.set_file_icon(file_name, icon)
+            icon_name = "script"
         elif "macro" in scope:
-            # Use function icon for macro files
-            icon = material_icon("function", size=(24, 24))
-            self.monaco.set_file_icon(file_name, icon)
+            icon_name = "function"
+        else:
+            return
+        self.monaco.set_file_icon(file_name, material_icon(icon_name, size=(24, 24)))
+
+    @SafeSlot(str)
+    def apply_theme(self, theme: str):
+        """Recolour the script and macro tab icons for the new theme."""
+        for dock in self.monaco.dock_manager.dockWidgets():
+            editor = dock.widget()
+            if isinstance(editor, MonacoWidget) and editor.current_file:
+                self._set_file_icon(editor.current_file, editor.metadata.get("scope", ""))
 
     @SafeSlot()
     def on_save(self):

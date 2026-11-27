@@ -5,6 +5,7 @@ from qtpy.QtWidgets import QSizePolicy, QSpacerItem, QSplitter, QVBoxLayout, QWi
 
 from bec_widgets.utils.bec_widget import BECWidget
 from bec_widgets.utils.colors import get_theme_palette
+from bec_widgets.utils.error_popups import SafeSlot
 from bec_widgets.widgets.containers.explorer.collapsible_tree_section import CollapsibleSection
 
 
@@ -95,6 +96,11 @@ class Explorer(BECWidget, QWidget):
             if section.title == title:
                 return section
         return None
+
+    @SafeSlot(str)
+    def apply_theme(self, theme: str):
+        """Restyle the splitter handles with the new theme's colours."""
+        self._setup_splitter_styling()
 
     def _setup_splitter_styling(self) -> None:
         """Setup the splitter styling with theme colors"""

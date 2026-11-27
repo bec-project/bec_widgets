@@ -19,7 +19,7 @@ from qtpy import QtCore, QtGui, QtWidgets
 
 from bec_widgets.tests.client_mocks import mocked_client
 from bec_widgets.utils.bec_list import BECList
-from bec_widgets.utils.colors import get_accent_colors
+from bec_widgets.utils.colors import apply_theme, get_accent_colors
 from bec_widgets.widgets.control.device_manager import DeviceTable, DMConfigView, DocstringView
 from bec_widgets.widgets.control.device_manager.components import docstring_to_markdown
 from bec_widgets.widgets.control.device_manager.components.constants import HEADERS_HELP_MD
@@ -63,6 +63,14 @@ from bec_widgets.widgets.control.device_manager.components.ophyd_validation.vali
     ValidationListItem,
 )
 from bec_widgets.widgets.utility.toggle.toggle import ToggleSwitch
+
+
+def _icon_colour(icon: QtGui.QIcon, size: int = 48) -> str | None:
+    """Return the colour of the most opaque pixel of an icon."""
+    img = icon.pixmap(size, size).toImage()
+    pixels = [img.pixelColor(x, y) for y in range(img.height()) for x in range(img.width())]
+    colour = max(pixels, key=lambda c: c.alpha(), default=None)
+    return colour.name() if colour is not None and colour.alpha() > 0 else None
 
 
 class TestConstants:
@@ -746,6 +754,35 @@ class TestDeviceTable:
         assert len(selected_configs) == 1
         assert list(selected_configs[0].keys())[0] in ["motor_x", "detector_main"]
 
+    @pytest.mark.parametrize("start, other", [("light", "dark"), ("dark", "light")])
+    def test_status_icons_follow_theme(
+        self, qtbot, mocked_client, sample_devices: dict, start: str, other: str
+    ):
+        """Status icons of existing rows are rebuilt with the accent colours of the new theme."""
+        apply_theme(start)
+        table = DeviceTable(client=mocked_client)
+        qtbot.addWidget(table)
+        table.add_device_configs(sample_devices)
+        table.update_device_validation(
+            sample_devices[0], ConfigStatus.VALID, ConnectionStatus.CONNECTED, validation_msg=""
+        )
+        row = table._find_row_by_name("motor_x")
+        before = _icon_colour(table.table.item(row, 0).icon())
+
+        apply_theme(other)
+        fresh = get_validation_icons(get_accent_colors(), (18, 18))
+        expected_valid = _icon_colour(fresh["config_status"][ConfigStatus.VALID])
+        assert expected_valid != before
+        assert _icon_colour(table.table.item(row, 0).icon()) == expected_valid
+        assert _icon_colour(table.table.item(row, 1).icon()) == _icon_colour(
+            fresh["connection_status"][ConnectionStatus.CONNECTED]
+        )
+        other_row = table._find_row_by_name("detector_main")
+        assert _icon_colour(table.table.item(other_row, 0).icon()) == _icon_colour(
+            fresh["config_status"][ConfigStatus.UNKNOWN]
+        )
+        assert _icon_colour(table._check_box_icons["checked"]) == get_accent_colors().default.name()
+
     def test_initial_fuzzy_sync_skipped_when_closed_first(self, qtbot, mocked_client):
         """
         The table defers its initial fuzzy-search sync to the event loop: it runs for an open
@@ -1142,6 +1179,29 @@ class TestOphydValidation:
         label = layout.itemAtPosition(1, 0).widget()
         assert label.text() == "Connect Legend:"
 
+    @pytest.mark.parametrize("start, other", [("light", "dark"), ("dark", "light")])
+    def test_legend_and_list_item_icons_follow_theme(
+        self, qtbot, device_model, start: str, other: str
+    ):
+        """Legend icons and list item icons built by the item itself follow theme changes."""
+        apply_theme(start)
+        legend = LegendLabel()
+        item = ValidationListItem(device_model=device_model)
+        qtbot.addWidget(legend)
+        qtbot.addWidget(item)
+        before = _icon_colour(item.status_button.icon())
+
+        apply_theme(other)
+        fresh = get_validation_icons(get_accent_colors(), (18, 18))
+        expected = _icon_colour(fresh["config_status"][ConfigStatus.VALID])
+        assert expected != before
+        assert _icon_colour(item.status_button.icon()) == expected
+        assert _icon_colour(item.connection_button.icon()) == _icon_colour(
+            fresh["connection_status"][ConnectionStatus.CONNECTED]
+        )
+        for key, status, button in legend._icon_buttons:
+            assert _icon_colour(button.icon()) == _icon_colour(fresh[key][status])
+
     @pytest.fixture
     def ophyd_test(self, qtbot, mocked_client):
         """Fixture to create an OphydValidation instance. We patch the method that starts the polling loop to avoid side effects."""
@@ -1213,6 +1273,23 @@ class TestOphydValidation:
             )
             mock_add_device_config.assert_called_once()
             mock_get_widget.assert_called_once_with("device_2")
+
+    def test_ophyd_test_icons_follow_theme(self, ophyd_test: OphydValidation):
+        """Icons of listed devices and the stop button colour follow a theme change."""
+        config = {"name": "motor_x", "deviceClass": "EpicsMotor", "enabled": True}
+        ophyd_test._add_device_config(
+            config, connect=False, force_connect=False, timeout=5, skip_validation=True
+        )
+        item = ophyd_test.list_widget.get_widget("motor_x")
+        before = _icon_colour(item.status_button.icon())
+
+        apply_theme("dark")
+        colors = get_accent_colors()
+        fresh = get_validation_icons(colors, (18, 18))
+        expected = _icon_colour(fresh["config_status"][item.device_model.config_status])
+        assert expected != before
+        assert _icon_colour(item.status_button.icon()) == expected
+        assert colors.emergency.name() in ophyd_test._stop_validation_button.styleSheet()
 
     def test_ophyd_test_adding_devices(self, ophyd_test: OphydValidation, qtbot):
         """Test adding devices to OphydValidation widget."""

@@ -1,5 +1,7 @@
 import pytest
+from qtpy.QtWidgets import QApplication
 
+from bec_widgets.utils.colors import apply_theme
 from bec_widgets.widgets.containers.explorer.collapsible_tree_section import CollapsibleSection
 from bec_widgets.widgets.containers.explorer.explorer import Explorer
 
@@ -53,3 +55,13 @@ def test_section_reorder(explorer):
     assert explorer.sections[1].title == "Section 1"
     assert len(explorer.sections) == 2
     assert explorer.splitter.count() == 2
+
+
+def test_splitter_handle_colour_follows_theme(explorer):
+    light_style = explorer.splitter.styleSheet()
+
+    apply_theme("dark")
+
+    mid = QApplication.instance().palette().mid().color()
+    assert explorer.splitter.styleSheet() != light_style
+    assert f"rgba({mid.red()}, {mid.green()}, {mid.blue()}, 60)" in explorer.splitter.styleSheet()

@@ -59,12 +59,23 @@ class ScanHistoryMetadataViewer(BECWidget, QtWidgets.QGroupBox):
             self.update_view(self.scan_history_msg.content, self.scan_history_msg.metadata)
         self.apply_theme()
 
+    @SafeSlot(str)
     def apply_theme(self, theme: str | None = None):
         """Apply the theme to the widget."""
         colors = get_theme_palette()
         palette = QtGui.QPalette()
         palette.setColor(self.backgroundRole(), colors.midlight().color())
         self.setPalette(palette)
+        layout = self.layout()
+        for row in range(len(self._scan_history_msg_labels)):
+            item = layout.itemAtPosition(row, 2)
+            if item is not None and isinstance(item.widget(), QtWidgets.QToolButton):
+                item.widget().setIcon(self._copy_icon())
+
+    @staticmethod
+    def _copy_icon() -> QtGui.QPixmap:
+        """Return the copy icon in the current theme's text colour."""
+        return material_icon(icon_name="content_copy", size=(16, 16))
 
     def _init_grid_layout(self):
         """Initialize the layout of the widget."""
@@ -95,7 +106,7 @@ class ScanHistoryMetadataViewer(BECWidget, QtWidgets.QGroupBox):
             copy_button.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Minimum)
             copy_button.setContentsMargins(0, 0, 0, 0)
             copy_button.setStyleSheet("padding: 0px; margin: 0px; border: none;")
-            copy_button.setIcon(material_icon(icon_name="content_copy", size=(16, 16)))
+            copy_button.setIcon(self._copy_icon())
             copy_button.setToolTip("Copy to clipboard")
             copy_button.setVisible(False)
             copy_button.setEnabled(False)
