@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from bec_widgets.tests.client_mocks import mocked_client
+from bec_widgets.utils.colors import apply_theme, get_accent_colors
 from bec_widgets.widgets.dap.lmfit_dialog.lmfit_dialog import LMFitDialog
 
 from .conftest import create_widget
@@ -215,6 +216,20 @@ def test_update_summary_tree(lmfit_dialog, lmfit_message):
     assert lmfit_dialog.ui.param_tree.topLevelItemCount() == 4
     assert lmfit_dialog.ui.param_tree.topLevelItem(0).text(0) == "amplitude"
     assert lmfit_dialog.ui.param_tree.topLevelItem(0).text(1) == "1.582"
+
+
+def test_move_button_colour_follows_theme(lmfit_dialog, lmfit_message):
+    lmfit_dialog.active_action_list = ["center"]
+    lmfit_dialog.update_summary_tree(data=lmfit_message, metadata={"curve_id": "test_curve_id"})
+    button = lmfit_dialog.action_buttons["center"]
+    assert get_accent_colors().success.name() in button.styleSheet()
+
+    apply_theme("dark")
+    dark_success = get_accent_colors().success.name()
+    assert dark_success in button.styleSheet()
+    # rows rebuilt after the switch use the new colour too
+    lmfit_dialog.update_summary_tree(data=lmfit_message, metadata={"curve_id": "test_curve_id"})
+    assert dark_success in lmfit_dialog.action_buttons["center"].styleSheet()
 
 
 def test_compact_ui_hides_curve_selection_and_keeps_action_column(

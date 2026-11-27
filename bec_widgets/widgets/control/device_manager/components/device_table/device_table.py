@@ -232,19 +232,7 @@ class DeviceTable(BECWidget, QtWidgets.QWidget):
 
         # General attributes
         self._icon_size = (18, 18)
-        self._colors = get_accent_colors()
-        self._icons = get_validation_icons(self._colors, self._icon_size)
-        self._check_box_icons = {
-            "checked": material_icon(
-                "check_box", size=(24, 24), color=self._colors.default, convert_to_pixmap=False
-            ),
-            "unchecked": material_icon(
-                "check_box_outline_blank",
-                size=(24, 24),
-                color=self._colors.default,
-                convert_to_pixmap=False,
-            ),
-        }
+        self._build_theme_icons()
         self._layout = QtWidgets.QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
         self._layout.setSpacing(4)
@@ -282,6 +270,33 @@ class DeviceTable(BECWidget, QtWidgets.QWidget):
         self.client_callback_id = self.client.callbacks.register(
             event_type=EventType.DEVICE_UPDATE, callback=self.__on_client_device_update_event
         )
+
+    def _build_theme_icons(self):
+        """Build the status and check box icons from the accent colours of the current theme."""
+        self._colors = get_accent_colors()
+        self._icons = get_validation_icons(self._colors, self._icon_size)
+        self._check_box_icons = {
+            "checked": material_icon(
+                "check_box", size=(24, 24), color=self._colors.default, convert_to_pixmap=False
+            ),
+            "unchecked": material_icon(
+                "check_box_outline_blank",
+                size=(24, 24),
+                color=self._colors.default,
+                convert_to_pixmap=False,
+            ),
+        }
+
+    @SafeSlot(str)
+    def apply_theme(self, theme: str):
+        """Rebuild the theme-coloured icons and set them on the status cells of all rows."""
+        self._build_theme_icons()
+        for row in range(self.table.rowCount()):
+            for column, key in ((0, "config_status"), (1, "connection_status")):
+                item = self.table.item(row, column)
+                status = item.data(QtCore.Qt.ItemDataRole.UserRole) if item else None
+                if status is not None:
+                    item.setIcon(self._icons[key][status])
 
     def cleanup(self):
         """Cleanup resources."""

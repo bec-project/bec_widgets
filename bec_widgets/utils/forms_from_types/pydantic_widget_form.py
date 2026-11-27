@@ -36,6 +36,7 @@ from bec_widgets.utils.scan_arg_metadata import (
     apply_unit_metadata,
     device_units,
 )
+from bec_widgets.utils.theme_utils import connect_theme_change
 from bec_widgets.utils.widget_io import WidgetIO
 from bec_widgets.widgets.control.device_input.device_combobox.device_combobox import DeviceComboBox
 from bec_widgets.widgets.control.device_input.signal_combobox.signal_combobox import SignalComboBox
@@ -315,6 +316,7 @@ class PydanticWidgetForm(QWidget):
         if data is not None:
             self.set_data(data)
         self.mark_clean()
+        connect_theme_change(self, self._recolour_errors)
 
     @property
     def model(self) -> type[BaseModel]:
@@ -917,13 +919,9 @@ class PydanticWidgetForm(QWidget):
             widget.setProperty("state", "error" if message else "")
             widget.style().unpolish(widget)
             widget.style().polish(widget)
-            label = self._layout.labelForField(self._widgets[name])
-            if label is not None:
-                # Themes do not style QLabel[state="error"], so colour the label directly.
-                label.setStyleSheet(f"color: {error_color};" if message else "")
+            self._colour_error(name, error_color, invalid=bool(message))
             error_label = self._error_labels.get(name)
             if error_label is not None:
-                error_label.setStyleSheet(f"color: {error_color};")
                 error_label.setText(message or "")
                 error_label.setVisible(message is not None)
         for widget in self._widgets.values():
@@ -932,6 +930,23 @@ class PydanticWidgetForm(QWidget):
         if self._extra_section is not None:
             self._extra_section.show_row_errors(set(self._widgets))
         self._shown_errors = {name: msg for name, msg in errors.items() if name in self._widgets}
+
+    def _colour_error(self, name: str, color: str, invalid: bool) -> None:
+        """Colour the label and the error line of field ``name``."""
+        label = self._layout.labelForField(self._widgets[name])
+        if label is not None:
+            # Themes do not style QLabel[state="error"], so colour the label directly.
+            label.setStyleSheet(f"color: {color};" if invalid else "")
+        error_label = self._error_labels.get(name)
+        if error_label is not None:
+            error_label.setStyleSheet(f"color: {color};")
+
+    def _recolour_errors(self, *_) -> None:
+        """Give the shown errors the error colour of the new theme."""
+        error_color = get_accent_colors().emergency.name()
+        for name in self._shown_errors:
+            if name in self._widgets:
+                self._colour_error(name, error_color, invalid=True)
 
     def _read_widget_value(self, name: str) -> Any:
         widget = self._widgets[name]

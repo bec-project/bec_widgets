@@ -13,6 +13,8 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
+from bec_widgets.utils.theme_utils import connect_theme_change
+
 
 class BECSpinBox(QDoubleSpinBox):
     PLUGIN = True
@@ -31,7 +33,8 @@ class BECSpinBox(QDoubleSpinBox):
 
         # Create an embedded settings button.
         self.setting_button = QToolButton(self)
-        self.setting_button.setIcon(material_icon("settings"))
+        self._update_setting_icon()
+        connect_theme_change(self, self._update_setting_icon)
         self.setting_button.setToolTip("Set number of decimals")
         self.setting_button.setCursor(Qt.PointingHandCursor)
         self.setting_button.setFocusPolicy(Qt.NoFocus)
@@ -41,6 +44,10 @@ class BECSpinBox(QDoubleSpinBox):
 
         self._button_size = 12
         self._arrow_width = 20
+
+    def _update_setting_icon(self, _theme: str | None = None):
+        """Set the settings icon in the current theme's text colour."""
+        self.setting_button.setIcon(material_icon("settings"))
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

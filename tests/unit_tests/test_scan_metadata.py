@@ -9,6 +9,7 @@ from pydantic.types import Json
 from qtpy.QtWidgets import QCheckBox, QDoubleSpinBox, QFormLayout, QLineEdit, QSpinBox
 
 from bec_widgets.tests.utils import create_widget
+from bec_widgets.utils.colors import apply_theme, get_accent_colors
 from bec_widgets.utils.forms_from_types.entry_list_editor import EntryListEditor
 from bec_widgets.utils.forms_from_types.pydantic_widget_form import (
     OptionalValueWidget,
@@ -169,6 +170,20 @@ def test_validation_messages(metadata_widget: ScanMetadata):
     assert metadata_widget._validity_message.text() == "Validation successful"
     assert metadata_widget._validity_message.toolTip() == ""
     assert metadata_widget.form.input_widget("str_required").property("state") == ""
+
+
+def test_validity_message_colour_follows_theme(metadata_widget: ScanMetadata):
+    metadata_widget.set_field_values(TEST_VALUES)
+    assert metadata_widget.validate_form()
+    assert get_accent_colors().success.name() in metadata_widget._validity_message.styleSheet()
+
+    apply_theme("dark")
+    assert get_accent_colors().success.name() in metadata_widget._validity_message.styleSheet()
+
+    metadata_widget.set_field_values({"str_required": ""})
+    assert not metadata_widget.validate_form()
+    apply_theme("light")
+    assert get_accent_colors().emergency.name() in metadata_widget._validity_message.styleSheet()
 
 
 def test_validation_summary_stays_short(metadata_widget: ScanMetadata):

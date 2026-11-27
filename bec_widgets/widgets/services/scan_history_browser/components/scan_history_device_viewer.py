@@ -107,12 +107,8 @@ class ScanHistoryDeviceViewer(BECWidget, QtWidgets.QWidget):
         # Init widgets
         self.device_combo = QtWidgets.QComboBox(parent=self)
         self.signal_combo = QtWidgets.QComboBox(parent=self)
-        colors = get_accent_colors()
-        self.request_plotting_button = QtWidgets.QPushButton(
-            material_icon("play_arrow", size=(24, 24), color=colors.success),
-            "Request Plotting",
-            self,
-        )
+        self.request_plotting_button = QtWidgets.QPushButton("Request Plotting", self)
+        self._update_plotting_button_icon()
         self.signal_model = SignalModel(parent=self.signal_combo)
         self.signal_combo.setModel(self.signal_model)
         self.signal_combo.setItemDelegate(SignalDelegate())
@@ -120,6 +116,18 @@ class ScanHistoryDeviceViewer(BECWidget, QtWidgets.QWidget):
         # Connect signals
         self.request_plotting_button.clicked.connect(self._on_request_plotting_clicked)
         self.device_combo.currentTextChanged.connect(self._signal_combo_update)
+
+    @SafeSlot(str)
+    def apply_theme(self, theme: str):
+        """Apply the theme to the widget."""
+        self._update_plotting_button_icon()
+
+    def _update_plotting_button_icon(self) -> None:
+        """Set the play icon of the plotting button in the current theme's success colour."""
+        colors = get_accent_colors()
+        self.request_plotting_button.setIcon(
+            material_icon("play_arrow", size=(24, 24), color=colors.success)
+        )
 
     def _init_layout(self):
         """Initialize the layout for the device viewer."""

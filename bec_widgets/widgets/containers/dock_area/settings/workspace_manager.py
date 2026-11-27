@@ -148,6 +148,8 @@ class WorkSpaceManager(BECWidget, QWidget):
         self.screenshot_label.setAlignment(Qt.AlignCenter)
 
     def render_table(self):
+        # Row icons bake the theme's colours: read them anew on every rebuild.
+        self.accent_colors = get_accent_colors()
         self.profile_table.setRowCount(0)
         for profile in list_profiles(namespace=self.profile_namespace):
             self._add_profile_row(profile)
@@ -288,8 +290,17 @@ class WorkSpaceManager(BECWidget, QWidget):
     # Public Slots
     ##################################################
     @SafeSlot(str)
+    def apply_theme(self, theme: str):
+        """Rebuild the profile rows so their action icons take the new theme's colours."""
+        self._refresh_table()
+
+    @SafeSlot(str)
     def on_profile_changed(self, name: str):
         """Keep the manager in sync without forcing selection to the active profile."""
+        self._refresh_table()
+
+    def _refresh_table(self) -> None:
+        """Rebuild the table, keeping the selected profile selected."""
         selected = self._current_selected_profile()
         self.render_table()
         if selected:
