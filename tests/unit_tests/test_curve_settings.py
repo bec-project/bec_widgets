@@ -3,7 +3,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from bec_lib.scan_history import ScanHistory
-from qtpy.QtWidgets import QComboBox, QVBoxLayout
+from qtpy.QtGui import QColor
+from qtpy.QtWidgets import QApplication, QComboBox, QVBoxLayout
 
 from bec_widgets.tests.client_mocks import (
     dap_plugin_message,
@@ -11,6 +12,7 @@ from bec_widgets.tests.client_mocks import (
     mocked_client,
     mocked_client_with_dap,
 )
+from bec_widgets.utils.colors import apply_theme
 from bec_widgets.widgets.plots.waveform.settings.curve_settings.curve_setting import CurveSetting
 from bec_widgets.widgets.plots.waveform.settings.curve_settings.curve_tree import CurveTree
 from bec_widgets.widgets.plots.waveform.waveform import Waveform
@@ -654,3 +656,25 @@ def test_dap_model_change_drops_parameters_but_keeps_oversample(qtbot, mocked_cl
     assert exported["signal"]["dap"] == "LorentzModel"
     assert exported["signal"]["dap_oversample"] == 3
     assert exported["signal"]["dap_parameters"] is None
+
+
+def _opaque_icon_colour(icon) -> str:
+    """The colour of the fully opaque pixels of an icon (the glyph without its antialiased rim)."""
+    image = icon.pixmap(20, 20).toImage()
+    for y in range(image.height()):
+        for x in range(image.width()):
+            colour = QColor(image.pixelColor(x, y))
+            if colour.alpha() == 255:
+                return colour.name()
+    raise AssertionError("icon has no opaque pixel")
+
+
+def test_curve_tree_icons_follow_theme_changes(curve_tree_fixture):
+    """Rows made before a theme switch repaint their add-DAP icon in the new text colour."""
+    curve_tree, _ = curve_tree_fixture
+    apply_theme("dark")
+    row = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
+    for theme in ("light", "dark"):
+        apply_theme(theme)
+        fg = QApplication.instance().theme.colors["FG"].name()
+        assert _opaque_icon_colour(row.add_dap_button.icon()) == fg

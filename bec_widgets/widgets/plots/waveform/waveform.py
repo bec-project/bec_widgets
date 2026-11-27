@@ -473,6 +473,9 @@ class Waveform(PlotBase):
         self._refresh_colors()
         alignment_panel = getattr(self, "_alignment_panel", None)
         alignment_controller = getattr(self, "_alignment_controller", None)
+        roi_manager = getattr(self, "_roi_manager", None)
+        if roi_manager is not None:
+            roi_manager.refresh_theme_colors()
         if alignment_panel is not None:
             alignment_panel.refresh_theme_colors()
         if alignment_controller is not None:

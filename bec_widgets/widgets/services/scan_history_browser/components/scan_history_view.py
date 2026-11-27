@@ -148,10 +148,18 @@ class ScanHistoryView(BECWidget, QtWidgets.QTreeWidget):
             ),
         }
 
+    @SafeSlot(str)
     def apply_theme(self, theme: str | None = None):
         """Apply the theme to the widget."""
         self.status_icons = self._create_status_icons()
+        for index in range(self.topLevelItemCount()):
+            self._set_status_icon(self.topLevelItem(index))
         self.repaint()
+
+    def _set_status_icon(self, tree_item: QtWidgets.QTreeWidgetItem) -> None:
+        """Set the status icon of a tree item from its stored exit status."""
+        exit_status = tree_item.data(2, QtCore.Qt.ItemDataRole.UserRole)
+        tree_item.setIcon(2, self.status_icons.get(exit_status, self.status_icons["unknown"]))
 
     def _add_overlay(self):
         self._overlay_widget = QtWidgets.QWidget()
@@ -255,8 +263,8 @@ class ScanHistoryView(BECWidget, QtWidgets.QTreeWidget):
             QtWidgets.QTreeWidgetItem: The tree item representing the scan history message.
         """
         tree_item = QtWidgets.QTreeWidgetItem([str(msg.scan_number), msg.scan_name, ""])
-        icon = self.status_icons.get(msg.exit_status, self.status_icons["unknown"])
-        tree_item.setIcon(2, icon)
+        tree_item.setData(2, QtCore.Qt.ItemDataRole.UserRole, msg.exit_status)
+        self._set_status_icon(tree_item)
         tree_item.setExpanded(False)
         for col in range(tree_item.columnCount()):
             tree_item.setToolTip(col, f"Status: {msg.exit_status}")
