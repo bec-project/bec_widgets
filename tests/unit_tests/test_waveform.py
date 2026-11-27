@@ -436,7 +436,7 @@ def test_get_all_data_empty(qtbot, mocked_client):
     Test that get_all_data returns an empty dictionary when no curves have been added.
     """
     wf = create_widget(qtbot, Waveform, client=mocked_client)
-    all_data = wf.get_all_data(output="dict")
+    all_data = wf.get_all_data()
     assert all_data == {}
 
 
@@ -448,13 +448,25 @@ def test_get_all_data_dict(qtbot, mocked_client):
     wf.plot(x=[1, 2, 3], y=[4, 5, 6], label="curve1")
     wf.plot(x=[7, 8, 9], y=[10, 11, 12], label="curve2")
 
-    all_data = wf.get_all_data(output="dict")
+    all_data = wf.get_all_data()
 
     expected = {
         "curve1": {"x": [1, 2, 3], "y": [4, 5, 6]},
         "curve2": {"x": [7, 8, 9], "y": [10, 11, 12]},
     }
     assert all_data == expected
+
+
+def test_get_all_data_skips_curves_without_data(qtbot, mocked_client):
+    """
+    Test that get_all_data leaves out curves that hold no data yet instead of failing on them.
+    """
+    wf = create_widget(qtbot, Waveform, client=mocked_client)
+    wf.plot(x=[1, 2, 3], y=[4, 5, 6], label="curve1")
+    empty = wf.plot(x=[7, 8, 9], y=[10, 11, 12], label="curve2")
+    empty.clear_data()
+
+    assert wf.get_all_data() == {"curve1": {"x": [1, 2, 3], "y": [4, 5, 6]}}
 
 
 def test_curve_json_getter_setter(qtbot, mocked_client):
