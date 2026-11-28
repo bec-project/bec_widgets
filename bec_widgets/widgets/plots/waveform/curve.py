@@ -181,12 +181,33 @@ class Curve(BECConnector, pg.PlotDataItem):
         pyqtgraph answers from what is drawn, which with clipToView and downsampling
         depends on the view: a new range changes the answer, and the view moves again.
         A curve that knows the bounds of its whole series (``_full_bounds``) answers with
-        those instead.
+        those instead, else with those of all the data it holds. Both as drawn: after an
+        FFT, a derivative or a log scale the bounds of the data are not those of the curve.
         """
-        bounds = self._full_bounds
-        if bounds is None or frac < 1.0 or orthoRange is not None:
+        if frac < 1.0 or orthoRange is not None:
             return super().dataBounds(ax, frac, orthoRange)
-        return bounds[ax]
+        bounds = None if self._drawn_transformed() else self._full_bounds
+        if bounds is not None:
+            return bounds[ax]
+        # All the data the curve holds, transformed as pyqtgraph draws it, not only the part
+        # clipToView draws: otherwise autorange after a zoom stays on the zoomed part.
+        # pyqtgraph keeps it, with its bounds, from the last setData or change of transform.
+        mapped = getattr(self, "_datasetMapped", None)
+        if mapped is None:
+            return super().dataBounds(ax, frac, orthoRange)
+        rect = mapped.dataRect()
+        if rect is None:
+            return (None, None)
+        low, high = (rect.left(), rect.right()) if ax == 0 else (rect.top(), rect.bottom())
+        if not (np.isfinite(low) and np.isfinite(high)):
+            return (None, None)
+        return (float(low), float(high))
+
+    def _drawn_transformed(self) -> bool:
+        """Whether pyqtgraph draws other values than the data: an FFT, a log scale, ..."""
+        opts = self.opts
+        modes = ("subtractMeanMode", "fftMode", "derivativeMode", "phasemapMode")
+        return any(opts.get(mode) for mode in modes) or any(opts.get("logMode") or ())
 
     def setData(self, *args, **kwargs):
         """
