@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import shiboken6
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtCore import QSettings, Qt, QTimer
 from qtpy.QtGui import QIcon, QPixmap
 from qtpy.QtWidgets import QApplication, QDialog, QMessageBox, QSplitter, QToolButton, QWidget

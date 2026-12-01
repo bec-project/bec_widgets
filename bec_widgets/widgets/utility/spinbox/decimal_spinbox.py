@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import sys
 
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtGui import Qt
 from qtpy.QtWidgets import (
     QApplication,

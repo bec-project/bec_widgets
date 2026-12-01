@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, Callable, Iterable, Tuple
 from bec_lib.atlas_models import Device as DeviceModel
 from bec_lib.callback_handler import EventType
 from bec_lib.logger import bec_logger
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy import QtCore, QtGui, QtWidgets
 from thefuzz import fuzz
 

@@ -3,7 +3,7 @@ from enum import IntEnum
 from functools import partial
 from typing import Any, Literal
 
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from pydantic import BaseModel, Field
 from qtpy import QtGui
 

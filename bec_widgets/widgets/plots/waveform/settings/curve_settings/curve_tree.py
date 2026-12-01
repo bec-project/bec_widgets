@@ -4,7 +4,7 @@ import json
 from typing import TYPE_CHECKING
 
 from bec_lib.logger import bec_logger
-from bec_qthemes._icon.material_icons import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtWidgets import (
     QApplication,
     QCheckBox,

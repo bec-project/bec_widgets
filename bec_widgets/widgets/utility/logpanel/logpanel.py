@@ -13,7 +13,7 @@ from bec_lib.client import BECClient
 from bec_lib.endpoints import MessageEndpoints
 from bec_lib.logger import LogLevel, bec_logger
 from bec_lib.messages import LogMessage, StatusMessage
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtCore import Signal  # type: ignore
 from qtpy.QtCore import (
     QAbstractTableModel,
