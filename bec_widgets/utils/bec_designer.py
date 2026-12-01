@@ -7,7 +7,7 @@ import sysconfig
 import warnings
 from pathlib import Path
 
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy import PYSIDE6
 from qtpy.QtGui import QIcon
 from qtpy.QtWidgets import QApplication

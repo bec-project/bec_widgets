@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy import QtCore
 from qtpy.QtCore import QEasingCurve, QPropertyAnimation, Qt
 from qtpy.QtWidgets import (

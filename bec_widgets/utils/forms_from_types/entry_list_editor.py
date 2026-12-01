@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtCore import Qt, Signal  # type: ignore
 from qtpy.QtWidgets import (
     QHBoxLayout,
