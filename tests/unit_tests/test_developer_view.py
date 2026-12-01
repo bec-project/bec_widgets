@@ -15,7 +15,7 @@ import tempfile
 from unittest import mock
 
 import pytest
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtWidgets import QDialog
 
 from bec_widgets.applications.views.developer_view.developer_widget import DeveloperWidget

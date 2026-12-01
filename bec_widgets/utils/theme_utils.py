@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtCore import QEvent, QObject, QSize
 from qtpy.QtGui import QColor, QGuiApplication, QIcon, QPixmap
 from qtpy.QtWidgets import QApplication, QWidget

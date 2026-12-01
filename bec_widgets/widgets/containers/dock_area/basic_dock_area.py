@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Literal, Mapping, Sequence, cast
 
 from bec_lib import bec_logger
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtCore import QByteArray, QEvent, QObject, QSettings, QSize, Qt, QTimer
 from qtpy.QtGui import QIcon
 from qtpy.QtWidgets import QApplication, QDialog, QVBoxLayout, QWidget
