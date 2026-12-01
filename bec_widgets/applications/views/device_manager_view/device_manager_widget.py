@@ -6,7 +6,7 @@ import os
 
 from bec_lib.bec_yaml_loader import yaml_load
 from bec_lib.logger import bec_logger
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy import QtCore, QtWidgets
 
 from bec_widgets.applications.views.device_manager_view.device_manager_display_widget import (

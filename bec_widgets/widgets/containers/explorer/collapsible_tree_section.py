@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtCore import QMimeData, Qt, Signal
 from qtpy.QtGui import QDrag
 from qtpy.QtWidgets import (

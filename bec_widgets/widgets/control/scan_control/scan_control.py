@@ -7,7 +7,7 @@ from typing import Optional
 from bec_lib.endpoints import MessageEndpoints
 from bec_lib.logger import bec_logger
 from bec_lib.scan_history import ScanHistory
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from pydantic import BaseModel, Field
 from qtpy.QtCore import QSignalBlocker, Qt, QTimer, Signal
 from qtpy.QtWidgets import (

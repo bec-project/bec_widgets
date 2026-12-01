@@ -4,7 +4,7 @@ from ast import literal_eval
 from typing import Any, Callable
 
 from bec_lib.logger import bec_logger
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from pydantic import BaseModel, ConfigDict
 from qtpy import QtWidgets
 

@@ -4,7 +4,7 @@ import math
 from typing import TYPE_CHECKING, Literal
 
 from bec_lib import bec_logger
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtCore import QEvent, Qt
 from qtpy.QtGui import QColor
 from qtpy.QtWidgets import (

@@ -4,7 +4,7 @@ Draggable splitter for toolbars to allow resizing of toolbar sections.
 
 from typing import Literal
 
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtCore import QPoint, QSize, Qt, Signal
 from qtpy.QtGui import QPainter
 from qtpy.QtWidgets import QSizePolicy, QWidget

@@ -9,7 +9,7 @@ from typing import Dict, Literal
 
 from bec_lib.device import ReadoutPriority
 from bec_lib.logger import bec_logger
-from bec_qthemes._icon.material_icons import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtCore import QSize, Qt, QTimer
 from qtpy.QtGui import QAction, QActionGroup, QColor, QIcon  # type: ignore
 from qtpy.QtWidgets import (
