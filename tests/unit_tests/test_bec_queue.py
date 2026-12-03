@@ -1055,6 +1055,33 @@ def test_finished_scan_reaches_the_history_without_waiting_for_the_next_one(
     assert "q-1" in widget.finished_rows.rows
 
 
+def test_scan_on_another_queue_reaches_the_history_when_it_leaves_its_queue(qtbot, mocked_client):
+    """A scan on a queue other than primary is in the history as soon as its queue drops it."""
+    push_state(mocked_client, [])
+    widget = create_queue(qtbot, mocked_client)
+
+    def other_queue(infos):
+        msg = messages.ScanQueueStatusMessage(
+            queue={
+                "primary": messages.ScanQueueStatus(info=[], status="RUNNING"),
+                "alignment": messages.ScanQueueStatus(info=infos, status="RUNNING"),
+            },
+            metadata={},
+        )
+        widget.model.on_queue_status(msg.content, msg.metadata)
+
+    other_queue([make_info("q-other", status="RUNNING", scan_number=1)])
+    mocked_client.connector.lpush(
+        MessageEndpoints.scan_queue_history(), history_msg("q-other", scan_number=1)
+    )
+    other_queue([])
+    wait_for_reads(qtbot, widget)
+
+    assert widget.model.running is None
+    assert [entry.queue_id for entry in widget.model.finished] == ["q-other"]
+    assert "q-other" in widget.finished_rows.rows
+
+
 def test_a_scan_finished_early_has_its_own_icon(qtbot, mocked_client, queue_infos):
     from bec_lib import messages as bec_messages
 
