@@ -1,6 +1,19 @@
 # CHANGELOG
 
 
+## v3.45.3 (2026-12-03)
+
+### Bug Fixes
+
+- **bec_queue**: Show scans from other queues in the finished list
+  ([`326034c`](https://github.com/bec-project/bec_widgets/commit/326034ca8747acccf79d0106672344f675d3fcb9))
+
+### Build System
+
+- Require qtmonaco 0.12.1 so pylsp stops with the app
+  ([`cd7fd65`](https://github.com/bec-project/bec_widgets/commit/cd7fd65e51dcf784bd3a7c61b2c45e5712543941))
+
+
 ## v3.45.2 (2026-11-25)
 
 ### Bug Fixes
