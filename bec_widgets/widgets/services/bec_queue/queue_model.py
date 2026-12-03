@@ -248,7 +248,7 @@ def _read_history_times(connector, count: int) -> dict | None:
 
 class ScanQueueModel(QObject):
     """
-    Follows the primary scan queue and its history.
+    Follows the primary scan queue and the history of all queues.
 
     Signals:
         changed(): The running, waiting or finished lists changed.
@@ -481,15 +481,17 @@ class ScanQueueModel(QObject):
 
     def _apply_queue(self, content: dict) -> None:
         queues = content.get("queue", {}) or {}
+        self._known_ids = {
+            getattr(info, "queue_id", "")
+            for queue in queues.values()
+            for info in (getattr(queue, "info", None) or [])
+        }
         primary = queues.get("primary")
         if primary is None:
-            self.running, self.waiting, self._known_ids = None, [], set()
+            self.running, self.waiting = None, []
             return
         self.queue_state = str(getattr(primary, "status", "RUNNING"))
         infos = list(getattr(primary, "info", None) or [])
-        # every item still in the queue, finished ones included: a finished item is only removed
-        # after its history entry was written, so its removal is when the history is complete
-        self._known_ids = {getattr(info, "queue_id", "") for info in infos}
         running = None
         waiting = []
         self._queue_offset = 0
