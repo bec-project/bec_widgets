@@ -7,7 +7,7 @@ from typing import Literal
 
 from bec_lib.device import Positioner
 from bec_lib.logger import bec_logger
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtCore import Signal
 from qtpy.QtGui import QDoubleValidator
 from qtpy.QtWidgets import QDoubleSpinBox

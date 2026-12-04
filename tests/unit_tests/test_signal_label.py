@@ -3,7 +3,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 import pytest
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy import QtCore
 from qtpy.QtWidgets import QDialogButtonBox, QLabel
 
