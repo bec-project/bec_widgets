@@ -9,6 +9,7 @@ from __future__ import annotations
 from qtpy.QtCore import QSize, Qt, QTimer, Signal
 from qtpy.QtGui import QColor, QPainter, QPixmap, QTransform
 from qtpy.QtWidgets import (
+    QApplication,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -211,6 +212,23 @@ class StatusHeader(QFrame):
         self._spin.stop()
 
 
+def hover_tint(colors: dict[str, QColor]) -> QColor:
+    """
+    The theme's hover tint, a wash of the text colour that shows on any surface.
+
+    Themes without a HOVER_BG token get the text colour at 7 %, the same wash.
+
+    Args:
+        colors(dict[str, QColor]): The colours from ``theme_colors()``.
+    """
+    tint = QColor(colors["fg"])
+    tint.setAlphaF(0.07)
+    theme = getattr(QApplication.instance(), "theme", None)
+    if theme is None:
+        return tint
+    return QColor(theme.color("HOVER_BG", tint.name(QColor.NameFormat.HexArgb)))
+
+
 class ServiceRowWidget(QFrame):
     """One service: status icon, name, subtitle, status chip and expandable details."""
 
@@ -386,8 +404,12 @@ class ServiceRowWidget(QFrame):
                 widget=self.chevron,
             )
         )
-        highlighted = self.expanded or self._hovered
-        background = colors["card"].name() if highlighted else "transparent"
+        if self.expanded:
+            background = colors["card"].name()
+        elif self._hovered:
+            background = css(hover_tint(colors))
+        else:
+            background = "transparent"
         border = colors["border"].name() if self.expanded else "transparent"
         self.setStyleSheet(
             f"#ServiceRow {{ background: {background}; border: 1px solid {border};"
