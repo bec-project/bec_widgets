@@ -48,6 +48,7 @@ from qtpy.QtWidgets import (
 
 from bec_widgets.utils.colors import get_theme_name
 from bec_widgets.utils.theme_utils import crisp_pixmap, theme_colors
+from bec_widgets.widgets.progress.scan_progressbar.scan_hook_tracker import format_duration
 from bec_widgets.widgets.progress.stage_bar import Tone, mono_font
 from bec_widgets.widgets.services.bec_queue.queue_model import HISTORY_STATUS
 from bec_widgets.widgets.services.bec_queue.queue_ui import (
@@ -280,24 +281,6 @@ def series_color(slot: int) -> str:
     return palette[slot % len(palette)]
 
 
-def format_duration(seconds: float) -> str:
-    """
-    Readable length of time.
-
-    Args:
-        seconds (float): Number of seconds.
-
-    Returns:
-        str: For example ``"48 s"``, ``"3 min 12 s"`` or ``"2 h 05 min"``.
-    """
-    seconds = max(0, int(round(seconds)))
-    if seconds < 60:
-        return f"{seconds} s"
-    if seconds < 3600:
-        return f"{seconds // 60} min {seconds % 60:02d} s"
-    return f"{seconds // 3600} h {seconds % 3600 // 60:02d} min"
-
-
 def format_when(timestamp: float, now: float | None = None, full: bool = False) -> str:
     """
     Readable point in time: the clock time for today, the date with it otherwise.
@@ -453,7 +436,7 @@ class ScanEntry:
         The parts of :meth:`summary`, the most important first.
 
         Returns:
-            list[str]: For example ``["samx", "200 points", "1 min 12 s"]``.
+            list[str]: For example ``["samx", "200 points", "took 1:12"]``.
         """
         parts = []
         if self.motors:
@@ -461,7 +444,7 @@ class ScanEntry:
         if self.num_points:
             parts.append("1 point" if self.num_points == 1 else f"{self.num_points} points")
         if self.end_time and self.start_time and not self.live:
-            parts.append(format_duration(self.end_time - self.start_time))
+            parts.append(f"took {format_duration(self.end_time - self.start_time)}")
         return parts
 
     @property
@@ -610,7 +593,7 @@ class ScanListModel(QAbstractListModel):
         if entry.motors:
             moved.append(", ".join(entry.motors))
         if entry.end_time and entry.start_time and not entry.live:
-            moved.append(format_duration(entry.end_time - entry.start_time))
+            moved.append(f"took {format_duration(entry.end_time - entry.start_time)}")
         if moved:
             lines.append("  ·  ".join(moved))
         reason = self._off_reasons.get(entry.scan_id) if entry.scan_id in self._pins else None
@@ -1076,7 +1059,7 @@ class ScanDelegate(QStyledItemDelegate):
             if entry.motors:
                 moved.append(", ".join(entry.motors))
             if entry.end_time and entry.start_time and not entry.live:
-                moved.append(format_duration(entry.end_time - entry.start_time))
+                moved.append(f"took {format_duration(entry.end_time - entry.start_time)}")
             # Parts are left out whole, never cut.
             for count in range(len(moved), 0, -1):
                 text = "  ·  ".join(moved[:count])

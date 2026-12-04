@@ -71,7 +71,6 @@ from bec_widgets.widgets.services.hdf5_viewer.scan_list import (
     ScanList,
     day_label,
     fit_parts,
-    format_duration,
     format_when,
     grid_shape,
     scan_motors,
@@ -718,10 +717,7 @@ def test_preview_shows_a_text_and_explains_a_missing_file(qtbot, service, data_f
 ################################################################################
 
 
-def test_times_and_durations_read_naturally():
-    assert format_duration(48) == "48 s"
-    assert format_duration(192) == "3 min 12 s"
-    assert format_duration(7500) == "2 h 05 min"
+def test_start_times_read_naturally():
     now = time.mktime((2026, 11, 16, 20, 0, 0, 0, 0, -1))
     assert format_when(now - 3600, now) == "19:00"
     assert format_when(now - 4 * 86400, now) == "12 Nov 20:00"
@@ -1015,7 +1011,8 @@ def test_scan_list_filters_and_pins(qtbot, history):
     assert [entry.scan_number for entry in scans.model.entries()] == [12, 11, 10]
     assert selected[-1].scan_number == 12
     assert scans.note.text() == "3 scans"
-    assert selected[-1].summary().startswith("samx  ·  20 points  ·  1 min 15 s")
+    # The duration reads as in the scan queue.
+    assert selected[-1].summary().startswith("samx  ·  20 points  ·  took 1:15")
 
     scans.ending_buttons["early"].click()
     assert scans.filter_model.rowCount() == 1
@@ -4309,7 +4306,7 @@ def test_viewer_lists_a_running_scan_and_keeps_its_file_closed(qtbot, viewer):
 
 def test_scan_row_leaves_out_the_last_parts_instead_of_cutting_them(qtbot):
     metrics = QFontMetrics(QApplication.font())
-    parts = ["samx", "100 points", "3 s"]
+    parts = ["samx", "100 points", "took 0:03"]
     full = "  ·  ".join(parts)
     assert fit_parts(parts, metrics, metrics.horizontalAdvance(full)) == full
     two = "  ·  ".join(parts[:2])
