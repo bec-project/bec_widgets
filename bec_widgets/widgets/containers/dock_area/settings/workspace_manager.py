@@ -109,6 +109,8 @@ class WorkSpaceManager(BECWidget, QWidget):
         self.profile_table.setHorizontalHeaderLabels(self.HEADERS)
         self.profile_table.setAlternatingRowColors(True)
         self.profile_table.verticalHeader().setVisible(False)
+        # No row header: the theme lets the column header band follow the rounded frame
+        self.profile_table.setProperty("rowHeader", "hidden")
 
         # Enforce row selection, single-select, and disable edits
         self.profile_table.setSelectionBehavior(QAbstractItemView.SelectRows)

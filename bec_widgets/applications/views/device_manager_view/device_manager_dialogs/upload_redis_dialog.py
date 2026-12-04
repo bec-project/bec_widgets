@@ -132,6 +132,8 @@ class ValidationSection(QtWidgets.QGroupBox):
         self.table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
         self.table.horizontalHeader().hide()
         self.table.verticalHeader().hide()
+        # No row header: the theme lets the column header band follow the rounded frame
+        self.table.setProperty("rowHeader", "hidden")
         self.table.setShowGrid(False)  # r
         self.table.sortItems(0, QtCore.Qt.SortOrder.AscendingOrder)
         layout.addWidget(self.table)

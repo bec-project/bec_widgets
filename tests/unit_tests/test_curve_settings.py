@@ -658,6 +658,42 @@ def test_dap_model_change_drops_parameters_but_keeps_oversample(qtbot, mocked_cl
     assert exported["signal"]["dap_parameters"] is None
 
 
+def test_curve_tree_is_a_grid_and_shows_the_start_of_long_names(curve_tree_fixture):
+    """The tree opts into the theme's grid rules, and narrow cells keep a name's start in view."""
+    curve_tree, _ = curve_tree_fixture
+    assert curve_tree.tree.property("variant") == "grid"
+
+    device_row = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
+    device_row.add_dap_row()
+    dap_row = device_row.child(0)
+    for combo in (device_row.device_edit, device_row.entry_edit, dap_row.dap_combo):
+        assert combo.lineEdit().cursorPosition() == 0
+
+
+def test_curve_tree_rows_line_up_and_dap_rows_show_their_curve(curve_tree_fixture, qtbot):
+    """No branch strip and no indent: device and DAP rows start at the left edge, so the grid
+    lines run the full width and the delete buttons line up. A DAP row shows its nesting with a
+    connector in front of "Model"."""
+    curve_tree, _ = curve_tree_fixture
+    tree = curve_tree.tree
+    assert not tree.rootIsDecorated()
+    assert tree.indentation() == 0
+
+    device_row = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
+    device_row.add_dap_row()
+    dap_row = device_row.child(0)
+    curve_tree.show()
+    qtbot.waitExposed(curve_tree)
+
+    device_cell = tree.visualRect(tree.indexFromItem(device_row, 0))
+    dap_cell = tree.visualRect(tree.indexFromItem(dap_row, 0))
+    assert device_cell.left() == dap_cell.left() == 0
+    assert device_row.delete_button.x() <= 8
+    assert dap_row.delete_button.x() == device_row.delete_button.x()
+    assert dap_row.label_widget.text().startswith(dap_row.DAP_CONNECTOR)
+    assert tree.isExpanded(tree.indexFromItem(device_row))
+
+
 def _opaque_icon_colour(icon) -> str:
     """The colour of the fully opaque pixels of an icon (the glyph without its antialiased rim)."""
     image = icon.pixmap(20, 20).toImage()
@@ -678,3 +714,21 @@ def test_curve_tree_icons_follow_theme_changes(curve_tree_fixture):
         apply_theme(theme)
         fg = QApplication.instance().theme.colors["FG"].name()
         assert _opaque_icon_colour(row.add_dap_button.icon()) == fg
+
+
+def test_curve_tree_actions_column_fits_its_buttons(curve_tree_fixture, qtbot):
+    """The Actions column is as wide as its two buttons with a small gap, not wider."""
+    curve_tree, _ = curve_tree_fixture
+    tree = curve_tree.tree
+    device_row = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
+    device_row.add_dap_row()
+    curve_tree.show()
+    qtbot.waitExposed(curve_tree)
+
+    header = tree.header()
+    buttons_right = device_row.add_dap_button.geometry().right() + 1
+    expected = max(device_row.actions_widget.sizeHint().width(), header.sectionSizeHint(0))
+    qtbot.waitUntil(lambda: tree.columnWidth(0) == expected, timeout=1000)
+    # The 4 px right gap and the cell's 1 px grid line, unless the title needs more
+    assert tree.columnWidth(0) - buttons_right <= max(5, header.sectionSizeHint(0) - buttons_right)
+    assert device_row.child(0).delete_button.x() == device_row.delete_button.x()
