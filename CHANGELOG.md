@@ -1,6 +1,45 @@
 # CHANGELOG
 
 
+## v4.0.0 (2026-12-04)
+
+### Features
+
+- **plots**: Add update rate, warnings and scan following to PlotBase
+  ([`78a1200`](https://github.com/bec-project/bec_widgets/commit/78a1200195638a8b58edd61d055f0ca79f570905))
+
+- **waveform**: Consume the DataAPI and load large curves by view
+  ([`cb8d8f0`](https://github.com/bec-project/bec_widgets/commit/cb8d8f0a22e031c28cfccb477c7007667aee2e8f))
+
+- **widgets**: Add the QtDataSubscription bridge for the DataAPI
+  ([`2e5320f`](https://github.com/bec-project/bec_widgets/commit/2e5320f9f87e309d5764db9035ef0c6a2dcdd994))
+
+### Refactoring
+
+- **heatmap**: Consume the DataAPI for live and history
+  ([`0b09b7d`](https://github.com/bec-project/bec_widgets/commit/0b09b7d28d7fd2d0d63ff6a7f396e4c80a047dac))
+
+- **image**: Consume the DataAPI for async and preview streams
+  ([`74f85a1`](https://github.com/bec-project/bec_widgets/commit/74f85a13e807f094331f3ab5fcdc2832dd1f2e1f))
+
+- **motor_map**: Pair positions through continuous correlation
+  ([`774cdac`](https://github.com/bec-project/bec_widgets/commit/774cdac21a84af48c11525ecf0f50a776ad9c90a))
+
+- **multi_waveform**: Select device and signal through the DataAPI
+  ([`b020653`](https://github.com/bec-project/bec_widgets/commit/b02065367d5418370377bf5e30e1a2f3f67c1446))
+
+- **scatter_waveform**: Consume the DataAPI for live and history
+  ([`f4b0e7b`](https://github.com/bec-project/bec_widgets/commit/f4b0e7b6c922561a776d34f12930e9818ecd4a79))
+
+- **widgets**: Read device values through the DataAPI
+  ([`9f5ec5d`](https://github.com/bec-project/bec_widgets/commit/9f5ec5d67693048e7ebe0394fc8ef7de6879ee37))
+
+### Testing
+
+- **bench**: Add a DataAPI widget throughput benchmark
+  ([`14a9d06`](https://github.com/bec-project/bec_widgets/commit/14a9d06f60bcab00a84e8dd6a5990ad1de9bd526))
+
+
 ## v3.45.4 (2026-12-04)
 
 ### Bug Fixes
