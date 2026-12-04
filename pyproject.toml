@@ -15,7 +15,7 @@ dependencies = [
   "bec_ipython_client>=4.5",       # needed for jupyter console
   "bec_lib>=4.5",
   "bec_material_icons~=0.1",
-  "bec_qthemes~=1.0, >=1.4.0",
+  "bec_qthemes~=1.0, >=1.5.0",
   "black>=26,<27",                 # needed for bw-generate-cli
   "copier~=9.7",
   "darkdetect~=0.8",
