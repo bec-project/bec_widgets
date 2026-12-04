@@ -1,6 +1,14 @@
 # CHANGELOG
 
 
+## v3.45.4 (2026-12-04)
+
+### Bug Fixes
+
+- **theme_utils**: Apply the pixel ratio once to crisp icons
+  ([`e0a4d1d`](https://github.com/bec-project/bec_widgets/commit/e0a4d1d8267f4aebe347e6e1e10caa014f0a0b8f))
+
+
 ## v3.45.3 (2026-12-03)
 
 ### Bug Fixes
