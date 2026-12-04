@@ -14,6 +14,7 @@ from qtpy.QtWidgets import QComboBox, QCompleter, QSizePolicy
 
 from bec_widgets.utils.bec_connector import ConnectionConfig
 from bec_widgets.utils.bec_widget import BECWidget
+from bec_widgets.utils.completer_popup import style_completer_popup
 from bec_widgets.utils.error_popups import SafeProperty, SafeSlot
 from bec_widgets.utils.filter_io import get_bec_signals_for_classes, replace_combobox_items
 
@@ -443,10 +444,9 @@ class DeviceComboBox(BECWidget, QComboBox):
     @autocomplete.setter
     def autocomplete(self, value: bool) -> None:
         self.config.autocomplete = value
-        if value:
-            self.setCompleter(QCompleter(self._completer_model, self))
-        else:
-            self.setCompleter(QCompleter(self.model(), self))
+        completer = QCompleter(self._completer_model if value else self.model(), self)
+        style_completer_popup(completer)
+        self.setCompleter(completer)
 
     @property
     def device_filter(self) -> list[BECDeviceFilter]:

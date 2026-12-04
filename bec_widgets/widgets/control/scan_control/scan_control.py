@@ -28,6 +28,7 @@ from qtpy.QtWidgets import (
 from bec_widgets.utils.bec_connector import ConnectionConfig
 from bec_widgets.utils.bec_widget import BECWidget
 from bec_widgets.utils.colors import apply_theme
+from bec_widgets.utils.completer_popup import style_completer_popup
 from bec_widgets.utils.error_popups import SafeProperty, SafeSlot
 from bec_widgets.widgets.control.buttons.stop_button.stop_button import StopButton
 from bec_widgets.widgets.control.scan_control.scan_docstring import render_scan_tooltip_html
@@ -153,6 +154,7 @@ class ScanControl(BECWidget, QWidget):
         completer.setCaseSensitivity(Qt.CaseInsensitive)
         completer.setCompletionMode(QCompleter.PopupCompletion)
         completer.setFilterMode(Qt.MatchContains)
+        style_completer_popup(completer)
         self.comboBox_scan_selection.setCompleter(completer)
         self.scan_info_button = QToolButton(self.scan_selection_group)
         self.scan_info_button.setIcon(material_icon("info", size=(20, 20), convert_to_pixmap=False))
