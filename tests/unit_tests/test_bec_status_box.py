@@ -5,6 +5,7 @@ from unittest import mock
 import pytest
 from bec_lib.endpoints import MessageEndpoints
 from bec_lib.messages import BECStatus, ServiceInfo, ServiceMetricMessage, StatusMessage
+from qtpy.QtCore import QEvent, QPoint, Qt
 from qtpy.QtWidgets import QApplication, QMessageBox
 
 from bec_widgets.tests.client_mocks import mocked_client
@@ -463,3 +464,34 @@ def test_icons_render_at_the_screen_pixel_ratio(status_box, monkeypatch):
     turned = rotated_pixmap(pixmap, 30)
     assert turned.devicePixelRatio() == 2.0
     assert turned.size() == pixmap.size()
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_hovered_row_is_tinted(qtbot, mocked_client, theme):
+    """A hovered row shows a tint also on a card, the surface the box sits on in a dock."""
+    from bec_widgets.utils.colors import apply_theme
+    from bec_widgets.utils.theme_utils import theme_colors
+
+    apply_theme(theme)
+    box = create_widget(
+        qtbot, BECStatusBox, client=mocked_client, bec_service_status_mixin=mock.MagicMock()
+    )
+    box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+    box.setStyleSheet(f"BECStatusBox {{ background: {theme_colors()['card'].name()}; }}")
+    box.update_service_status(*_all_services())
+    box.resize(360, 400)
+    box.show()
+    qtbot.waitExposed(box)
+    row = box.view.rows["ScanServer"]
+    probe = row.mapTo(box, QPoint(row.width() // 2, 4))
+
+    def pixel():
+        image = box.grab().toImage()
+        ratio = image.devicePixelRatio()
+        return image.pixelColor(int(probe.x() * ratio), int(probe.y() * ratio)).name()
+
+    idle = pixel()
+    QApplication.sendEvent(row, QEvent(QEvent.Type.HoverEnter))
+    assert pixel() != idle
+    QApplication.sendEvent(row, QEvent(QEvent.Type.HoverLeave))
+    assert pixel() == idle
