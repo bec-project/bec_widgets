@@ -18,6 +18,8 @@ from bec_widgets.utils.bec_connector import BECConnector
 from bec_widgets.utils.property_editor import PropertyEditor
 from bec_widgets.utils.rpc_widget_handler import widget_handler
 from bec_widgets.utils.toolbars.actions import MaterialIconAction
+from bec_widgets.widgets.containers.dock_area.drop_preview import DockDropPreview
+from bec_widgets.widgets.containers.dock_area.drop_zones import DockDropZones
 from bec_widgets.widgets.containers.qt_ads import (
     CDockAreaWidget,
     CDockManager,
@@ -107,6 +109,9 @@ class DockAreaWidget(BECWidget, QWidget):
 
     RPC = True
     PLUGIN = False
+    # Cards variant: canvas around the outer cards and room around the tab labels (l, t, r, b)
+    CARDS_OUTER_MARGIN = 8
+    CARDS_TAB_MARGINS = (10, 0, 4, 0)
     USER_ACCESS = [
         "new",
         "dock_map",
@@ -167,6 +172,10 @@ class DockAreaWidget(BECWidget, QWidget):
         self.dock_manager.setColorSchemeMode(CDockManager.ColorSchemeMode.Light)
         self.dock_manager.setStyleSheet("")
         self.dock_manager.setProperty("variant", variant)
+        self._variant = variant
+        if variant == "cards":
+            # The manager paints the canvas; the margin keeps it visible around the outer cards.
+            self.dock_manager.layout().setContentsMargins(*(self.CARDS_OUTER_MARGIN,) * 4)
 
         self._locked = False
         self._default_add_direction = (
@@ -177,6 +186,11 @@ class DockAreaWidget(BECWidget, QWidget):
 
         self._root_layout.addWidget(self.dock_manager, 1)
         self._install_manager_parent_guards()
+        self._install_cards_tab_padding()
+        # Rounded, animated drop target while a dock is dragged (replaces the flat ADS rectangle)
+        self._drop_preview = DockDropPreview(self.dock_manager, parent=self)
+        # Dock on release anywhere in a side quarter or a window edge, not only on the icons
+        self._drop_zones = DockDropZones(self.dock_manager, parent=self)
 
     ################################################################################
     # Dock Utility Helpers
@@ -318,6 +332,27 @@ class DockAreaWidget(BECWidget, QWidget):
             return self._wrap_close_candidate(candidate, widget)
 
         return lambda dock: self._default_close_handler(dock, widget)
+
+    def _install_cards_tab_padding(self) -> None:
+        """Give dock tabs of the cards variant room around their label.
+
+        Qt ADS sizes a tab once from its layout and ignores QSS padding, so wider QSS padding
+        would cut the label. The margins go on the tab layout instead, for every dock added
+        later (profile restores included) and for those already present.
+        """
+        if self._variant != "cards":
+            return
+        self.dock_manager.dockWidgetAdded.connect(self._apply_cards_tab_padding)
+        for dock in self.dock_manager.dockWidgetsMap().values():
+            self._apply_cards_tab_padding(dock)
+
+    def _apply_cards_tab_padding(self, dock: CDockWidget) -> None:
+        if dock is None or not isValid(dock):
+            return
+        tab = dock.tabWidget()
+        layout = tab.layout() if tab is not None else None
+        if layout is not None:
+            layout.setContentsMargins(*self.CARDS_TAB_MARGINS)
 
     def _install_manager_parent_guards(self) -> None:
         """
@@ -1568,6 +1603,8 @@ class DockAreaWidget(BECWidget, QWidget):
         Explicitly releasing dock widgets through the CDockManager API first prevents its
         destructor from interacting badly with dock widgets that are deleted outside of it.
         """
+        self._drop_preview.cleanup()
+        self._drop_zones.cleanup()
         self.delete_all()
         super().cleanup()
 
