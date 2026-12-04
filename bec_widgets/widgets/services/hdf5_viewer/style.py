@@ -19,8 +19,8 @@ from qtpy.QtGui import (
 )
 from qtpy.QtWidgets import QWidget
 
+from bec_widgets.utils.colors import Colors
 from bec_widgets.utils.theme_utils import theme_colors
-from bec_widgets.widgets.progress.stage_bar import Tone
 from bec_widgets.widgets.services.bec_queue.queue_ui import (
     BADGE_ALPHA,
     BADGE_PADDING,
@@ -101,28 +101,6 @@ def _apply(widget: QWidget) -> None:
     widget.setPalette(palette)
 
 
-def tone_color(tone: Tone) -> QColor:
-    """
-    The colour of a tone, as the chips of the scan queue and the status box use it.
-
-    Args:
-        tone (Tone): The tone.
-
-    Returns:
-        QColor: The colour.
-    """
-    colors = theme_colors()
-    return QColor(
-        {
-            Tone.RUN: colors["run"],
-            Tone.OK: colors["ok"],
-            Tone.WARN: colors["warn"],
-            Tone.BAD: colors["bad"],
-            Tone.ACCENT: colors["primary"],
-        }.get(tone, colors["muted"])
-    )
-
-
 def control_key_name() -> str:
     """
     Name of the key that Qt reports as ``Qt.KeyboardModifier.ControlModifier``: Ctrl on Linux,
@@ -192,19 +170,9 @@ def contrast(first: QColor, second: QColor) -> float:
     Returns:
         float: 1 to 21.
     """
-
-    def luminance(color: QColor) -> float:
-        def channel(value: int) -> float:
-            value /= 255
-            return value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4
-
-        return (
-            0.2126 * channel(color.red())
-            + 0.7152 * channel(color.green())
-            + 0.0722 * channel(color.blue())
-        )
-
-    high, low = sorted((luminance(first), luminance(second)), reverse=True)
+    high, low = sorted(
+        (Colors.relative_luminance(first), Colors.relative_luminance(second)), reverse=True
+    )
     return (high + 0.05) / (low + 0.05)
 
 

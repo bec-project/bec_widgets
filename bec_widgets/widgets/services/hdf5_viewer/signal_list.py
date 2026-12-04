@@ -36,7 +36,11 @@ from bec_widgets.utils.error_popups import SafeConnect, SafeSlot
 from bec_widgets.utils.fuzzy_search import best_matches, close_names, match
 from bec_widgets.utils.theme_utils import css, theme_colors
 from bec_widgets.widgets.progress.stage_bar import Tone
-from bec_widgets.widgets.services.bec_queue.queue_ui import ROW_HOVER_ALPHA, ROW_SELECTED_ALPHA
+from bec_widgets.widgets.services.bec_queue.queue_ui import (
+    ROW_HOVER_ALPHA,
+    ROW_SELECTED_ALPHA,
+    tone_color,
+)
 from bec_widgets.widgets.services.hdf5_viewer.h5_reader import format_shape
 from bec_widgets.widgets.services.hdf5_viewer.map_view import is_two_dimensional
 from bec_widgets.widgets.services.hdf5_viewer.role_fields import ChipInfo, Role, RoleBox, Swatch
@@ -57,7 +61,6 @@ from bec_widgets.widgets.services.hdf5_viewer.style import (
     paint_group_head,
     paint_list_row,
     remute,
-    tone_color,
 )
 
 SIGNAL_ROLE = Qt.ItemDataRole.UserRole + 1

@@ -29,8 +29,8 @@ from qtpy.QtWidgets import (
 
 from bec_widgets.utils.theme_utils import theme_colors
 from bec_widgets.widgets.progress.stage_bar import Tone
-from bec_widgets.widgets.services.bec_queue.queue_ui import CountBadge
-from bec_widgets.widgets.services.hdf5_viewer.style import mute, tone_color
+from bec_widgets.widgets.services.bec_queue.queue_ui import CountBadge, tone_color
+from bec_widgets.widgets.services.hdf5_viewer.style import mute
 
 SourceKey = tuple[str, str]
 

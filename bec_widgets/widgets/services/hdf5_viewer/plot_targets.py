@@ -174,26 +174,6 @@ def plot_name(plot: QWidget) -> str:
     return plot.objectName() or type(plot).__name__
 
 
-def other_plots(owner: QWidget) -> list[tuple[str, Waveform]]:
-    """
-    The Waveform plots of the application that are not part of ``owner``.
-
-    Args:
-        owner (QWidget): The widget whose own plots are left out, e.g. the viewer.
-
-    Returns:
-        list[tuple[str, Waveform]]: Name and plot, sorted by name.
-    """
-    plots = []
-    for obj in RPCRegister().list_all_connections().values():
-        if not isinstance(obj, Waveform) or obj is owner or owner.isAncestorOf(obj):
-            continue
-        if getattr(obj, "_destroyed", False):
-            continue
-        plots.append((plot_name(obj), obj))
-    return sorted(plots, key=lambda pair: pair[0].lower())
-
-
 def open_plots(owner: QWidget) -> list[tuple[str, QWidget, str]]:
     """
     The plots of every kind the viewer sends to that are open and not part of ``owner``.

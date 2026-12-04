@@ -1161,6 +1161,9 @@ def test_a_scan_row_says_its_points_status_and_place_in_words(qtbot):
     bundle = np.array(["samx", -4, 6, np.int64(12), "samy", -3, 2, np.int64(8)], dtype=object)
     assert grid_shape({"arg_bundle": bundle}) == (12, 8)
     assert grid_shape({"arg_bundle": np.array([], dtype=float)}) == ()
+    # A line scan of two motors is no grid, nor is a bundle that names a motor twice.
+    assert grid_shape({"arg_bundle": ["samx", -1, 1, "samy", -2, 2]}) == ()
+    assert grid_shape({"arg_bundle": ["samx", -4, 6, 12, "samx", -3, 2, 8]}) == ()
 
     scans = ScanList()
     qtbot.addWidget(scans)
@@ -1761,8 +1764,8 @@ def has_bad_outline(chip) -> bool:
     """Whether the swatch of a chip is drawn as an outline in the colour of a problem."""
     # pylint: disable=import-outside-toplevel
     from bec_widgets.widgets.progress.stage_bar import Tone
+    from bec_widgets.widgets.services.bec_queue.queue_ui import tone_color
     from bec_widgets.widgets.services.hdf5_viewer.role_fields import CHIP_PADDING, SWATCH_WIDTH
-    from bec_widgets.widgets.services.hdf5_viewer.style import tone_color
 
     image = chip.grab().toImage()
     ratio = image.devicePixelRatio()
@@ -3648,7 +3651,7 @@ def test_a_listed_file_opened_by_hand_is_read_as_the_data_api_reads_it(qtbot, vi
     qtbot.waitUntil(lambda: viewer.tree.model.rowCount() == 1)
     # The footer names the whole path of the file and how much of it was read.
     qtbot.waitUntil(lambda: viewer.status_note.text().endswith(" read"))
-    assert viewer.status_label.full_text() == history[1].file_path
+    assert viewer.status_label.text() == history[1].file_path
     assert h5_reader.is_listed(history[1].file_path)
 
 
@@ -3718,13 +3721,13 @@ def test_viewer_shows_the_file_of_the_scan_in_the_file_tab(qtbot, viewer, histor
     assert viewer.tree.file_path == history[2].file_path
     qtbot.waitUntil(lambda: viewer.tree.model.item(0).rowCount() == 1)
     # The footer names the whole path of the file and how much of it was read.
-    assert viewer.status_label.full_text() == history[2].file_path
+    assert viewer.status_label.text() == history[2].file_path
     assert viewer.status_label.toolTip() == history[2].file_path
     assert re.fullmatch(r"·  \S+ \S+ of \S+ \S+ read", viewer.status_note.text())
     assert "read-only" not in viewer.status_note.text()
     # On the Signals tab it names the file and its size.
     viewer.signals_dock.setAsCurrentTab()
-    assert viewer.status_label.full_text() == history[2].file_path
+    assert viewer.status_label.text() == history[2].file_path
     assert "read" not in viewer.status_note.text()
     viewer.file_dock.setAsCurrentTab()
 
@@ -4246,7 +4249,7 @@ def test_viewer_opens_any_file_and_selects_a_dataset(qtbot, viewer, data_file):
         lambda: viewer.preview.node is not None and viewer.preview.node.path == "/entry/name"
     )
     qtbot.waitUntil(lambda: viewer.preview.view == "value")
-    assert viewer.status_label.full_text() == str(data_file)
+    assert viewer.status_label.text() == str(data_file)
     # The files of the same scan are offered next to it, closed.
     assert viewer.tree.model.rowCount() == 2
     assert viewer.tree.model.item(1).text() == "S00007_frames.h5"
@@ -4283,7 +4286,7 @@ def test_viewer_lists_a_running_scan_and_keeps_its_file_closed(qtbot, viewer):
     assert viewer.file_box.note.isVisibleTo(viewer.file_box)
     assert viewer.tree.model.rowCount() == 0
     # Its status names no file: the bar under the panes stays empty.
-    assert viewer.status_label.full_text() == "" and viewer.status_note.text() == ""
+    assert viewer.status_label.text() == "" and viewer.status_note.text() == ""
 
     # A scan that ended is replaced by its history entry, never listed twice.
     viewer.on_scan_status(status | {"status": "closed"}, {})
@@ -4342,18 +4345,6 @@ def test_the_hint_beside_the_plot_title_is_shown_whole_or_not_at_all(qtbot, view
     assert label.shown_text().endswith("…")
 
 
-def contrast(a, b):
-    def lum(c):
-        def ch(v):
-            v /= 255
-            return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
-
-        return 0.2126 * ch(c.red()) + 0.7152 * ch(c.green()) + 0.0722 * ch(c.blue())
-
-    high, low = sorted((lum(a), lum(b)), reverse=True)
-    return (high + 0.05) / (low + 0.05)
-
-
 @pytest.mark.parametrize("theme", ["light", "dark"])
 def test_muted_text_is_the_queue_colour_and_stays_readable(qtbot, theme):
     # pylint: disable=import-outside-toplevel
@@ -4361,7 +4352,7 @@ def test_muted_text_is_the_queue_colour_and_stays_readable(qtbot, theme):
 
     from bec_widgets.utils.colors import apply_theme
     from bec_widgets.utils.theme_utils import theme_colors
-    from bec_widgets.widgets.services.hdf5_viewer.style import mute, muted_color, remute
+    from bec_widgets.widgets.services.hdf5_viewer.style import contrast, mute, muted_color, remute
 
     holder = QWidget()
     qtbot.addWidget(holder)
@@ -4381,6 +4372,7 @@ def test_the_signal_list_follows_the_theme_and_its_lists_stay_readable(qtbot, hi
     # pylint: disable=import-outside-toplevel
     from bec_widgets.utils.colors import apply_theme
     from bec_widgets.utils.theme_utils import theme_colors
+    from bec_widgets.widgets.services.hdf5_viewer.style import contrast
 
     signals = box_list(qtbot, history)
     apply_theme(theme)
@@ -4439,9 +4431,9 @@ def test_the_path_in_the_footer_is_cut_in_its_middle_and_copied_whole(qtbot):
     label.show()
     path = "/sls/x01da/data/p12345/raw/2026/scans/S00000-00999/S00007/S00007_master.h5"
     label.setText(path)
-    assert label.toolTip() == path and label.full_text() == path
+    assert label.toolTip() == path and label.text() == path
     label.resize(label.fontMetrics().horizontalAdvance(path) // 2, label.height())
-    shown = label.text()
+    shown = QLabel.text(label)
     # The start and the file name stay; the middle is cut.
     assert "…" in shown and shown.endswith("_master.h5") and shown.startswith("/sls")
     # A selection over the cut copies what was cut too; one beside it copies what it shows.
@@ -4557,15 +4549,14 @@ def test_add_to_plot_adds_the_viewer_curves_to_another_plot_as_history_curves(
 ):
     # pylint: disable=import-outside-toplevel
     from bec_widgets.widgets.plots.waveform.waveform import Waveform
-    from bec_widgets.widgets.services.hdf5_viewer.plot_targets import other_plots
+    from bec_widgets.widgets.services.hdf5_viewer.plot_targets import open_plots
 
     qtbot.waitUntil(lambda: len(viewer._curves) == 1)
     target = create_widget(qtbot, Waveform, client=mocked_client)
     target.setObjectName("TargetPlot")
 
-    plots = other_plots(viewer)
     # The plots of the viewer itself are not offered.
-    assert [plot for _name, plot in plots] == [target]
+    assert [plot for _name, plot, _kind in open_plots(viewer)] == [target]
     viewer._fill_add_menu()
     # What is sent first, then the open plots with what happens to each.
     assert menu_texts(viewer.add_menu) == [
@@ -7338,7 +7329,7 @@ def test_a_bec_file_outside_the_history_is_listed_under_imported(qtbot, viewer, 
     assert row_when(entry, date(2026, 1, 2)) == "19 Nov 2025"
     tip = viewer.scan_list.model.tooltip(entry)
     assert "not in the scan history" in tip and "ext-1" not in tip
-    assert viewer.status_label.full_text() == file_path
+    assert viewer.status_label.text() == file_path
 
     # Its signals are those the file stored, and its curves come from the file.
     qtbot.waitUntil(lambda: (entry.scan_id, "bpm3a", "bpm3a") in viewer._curves)
@@ -7417,7 +7408,7 @@ def test_a_file_not_written_by_bec_still_opens_in_the_file_tab(qtbot, viewer, tm
     qtbot.waitUntil(viewer.file_tab_current)
     assert viewer.scan_list.current_entry() is None
     assert viewer.scan_list.model.rowCount() == 3
-    assert viewer.status_label.full_text() == str(plain)
+    assert viewer.status_label.text() == str(plain)
 
 
 def test_an_imported_scan_is_taken_off_the_list_by_the_menu_or_the_delete_key(

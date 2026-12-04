@@ -42,6 +42,7 @@ from qtpy.QtWidgets import (
 from shiboken6 import isValid
 
 from bec_widgets.utils.bec_widget import BECWidget
+from bec_widgets.utils.eliding_label import ElidingLabel
 from bec_widgets.utils.error_popups import SafeSlot
 from bec_widgets.utils.imported_scans import (
     ImportedScan,
@@ -97,7 +98,6 @@ from bec_widgets.widgets.services.hdf5_viewer.plot_targets import (
     dock_area_for,
     has_curve,
     open_plots,
-    other_plots,
     plot_kind,
     plot_name,
     show_image_copy,
@@ -431,17 +431,16 @@ class FactsLabel(ElidedLabel):
             self.setToolTip(tooltip)
 
 
-class PathLabel(QLabel):
+class PathLabel(ElidingLabel):
     """
     A one-line label for the path of a file. A path too long for the room is cut in its middle,
     so that the file name stays readable, and the whole path is always in the tooltip. The text
     can be selected with the mouse; a copy of a selection over the cut copies what was cut too,
-    and "Copy path" in the context menu copies the whole path.
+    and "Copy path" in the context menu copies the whole path. :meth:`text` is the whole path.
     """
 
     def __init__(self, parent: QWidget | None = None):
-        super().__init__(parent)
-        self._full = ""
+        super().__init__(parent, Qt.TextElideMode.ElideMiddle)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         self.setTextFormat(Qt.TextFormat.PlainText)
         self.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -449,37 +448,21 @@ class PathLabel(QLabel):
     def setText(self, text: str) -> None:  # pylint: disable=invalid-name
         """Set the whole path; what shows is cut to fit."""
         text = text or ""
-        if text == self._full:
+        if text == self.text():
             return
-        self._full = text
         self.setToolTip(text)
+        super().setText(text)
         self.updateGeometry()
-        self._elide()
-
-    def full_text(self) -> str:
-        """The whole path, before it is cut."""
-        return self._full
 
     def sizeHint(self):  # pylint: disable=invalid-name
         hint = super().sizeHint()
-        hint.setWidth(self.fontMetrics().horizontalAdvance(self._full) + 4)
+        hint.setWidth(self.fontMetrics().horizontalAdvance(self.text()) + 4)
         return hint
 
     def minimumSizeHint(self):  # pylint: disable=invalid-name
         hint = super().minimumSizeHint()
         hint.setWidth(min(40, self.sizeHint().width()))
         return hint
-
-    def resizeEvent(self, event):  # pylint: disable=invalid-name
-        super().resizeEvent(event)
-        self._elide()
-
-    def _elide(self) -> None:
-        shown = self.fontMetrics().elidedText(
-            self._full, Qt.TextElideMode.ElideMiddle, max(10, self.width())
-        )
-        if shown != super().text():
-            super().setText(shown)
 
     def selected_path_text(self) -> str:
         """
@@ -491,12 +474,12 @@ class PathLabel(QLabel):
         """
         if not self.hasSelectedText():
             return ""
-        shown, start = super().text(), self.selectionStart()
+        full, shown, start = self.text(), QLabel.text(self), self.selectionStart()
         end = start + len(self.selectedText())
-        cut = shown.find("…") if shown != self._full else -1
+        cut = shown.find("…") if shown != full else -1
         if cut < 0 or not start <= cut < end:
             return self.selectedText()
-        return self._full[start : len(self._full) - (len(shown) - end)]
+        return full[start : len(full) - (len(shown) - end)]
 
     def keyPressEvent(self, event):  # pylint: disable=invalid-name
         if event.matches(QKeySequence.StandardKey.Copy) and self.hasSelectedText():
@@ -506,7 +489,7 @@ class PathLabel(QLabel):
         super().keyPressEvent(event)
 
     def contextMenuEvent(self, event):  # pylint: disable=invalid-name
-        if not self._full:
+        if not self.text():
             return
         menu = QMenu(self)
         if self.hasSelectedText():
@@ -515,7 +498,7 @@ class PathLabel(QLabel):
                 lambda: QGuiApplication.clipboard().setText(self.selected_path_text())
             )
         copy_path = menu.addAction("Copy path")
-        copy_path.triggered.connect(lambda: QGuiApplication.clipboard().setText(self._full))
+        copy_path.triggered.connect(lambda: QGuiApplication.clipboard().setText(self.text()))
         menu.exec(event.globalPos())
 
 
@@ -3904,7 +3887,7 @@ class HDF5Viewer(DockAreaWidget):
         overlay = QMenu("Overlay on", menu)
         menu.addMenu(overlay)
         menu.overlay_menu = overlay
-        plots = other_plots(self)
+        plots = [(name, plot) for name, plot, kind in open_plots(self) if kind == "Waveform"]
         if entry.live:
             overlay.setEnabled(False)
             overlay.setToolTip("A running scan can be overlaid once it is done")

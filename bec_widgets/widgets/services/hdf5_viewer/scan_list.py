@@ -70,6 +70,7 @@ from bec_widgets.widgets.services.bec_queue.queue_ui import (
 )
 from bec_widgets.widgets.services.hdf5_viewer.style import (
     blend,
+    contrast,
     control_key_name,
     count_text,
     mute,
@@ -161,20 +162,23 @@ def grid_shape(request_inputs: dict) -> tuple[int, ...]:
         tuple[int, ...]: For example ``(12, 8)``; empty when the bundle is not motor, start,
         stop and steps for two motors or more.
     """
+    # pylint: disable=import-outside-toplevel
+    from bec_widgets.widgets.plots.heatmap.heatmap import Heatmap
+
     # The bundle may come as a numpy array, its numbers as numpy integers.
     bundle = request_inputs.get("arg_bundle")
     bundle = list(bundle) if bundle is not None else []
-    starts = [position for position, arg in enumerate(bundle) if isinstance(arg, str)]
-    if len(starts) < 2:
+    # Read as the heatmap reads the bundle of a grid scan.
+    motors = Heatmap.arg_bundle_to_dict(4, bundle)
+    steps = [args[-1] for args in motors.values()]
+    if (
+        len(motors) < 2
+        or 4 * len(motors) != len(bundle)
+        or not all(isinstance(motor, str) for motor in motors)
+        or any(isinstance(step, bool) or not isinstance(step, Integral) for step in steps)
+    ):
         return ()
-    steps = []
-    for number, start in enumerate(starts):
-        end = starts[number + 1] if number + 1 < len(starts) else len(bundle)
-        group = bundle[start:end]
-        if len(group) != 4 or isinstance(group[3], bool) or not isinstance(group[3], Integral):
-            return ()
-        steps.append(int(group[3]))
-    return tuple(steps)
+    return tuple(int(step) for step in steps)
 
 
 #: The group of the scans opened from their files, above the days, and its header.
@@ -258,18 +262,8 @@ def on_color(fill: QColor) -> QColor:
     Returns:
         QColor: Pure black or pure white.
     """
-
-    def linear(channel: float) -> float:
-        return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
-
-    luminance = (
-        0.2126 * linear(fill.redF())
-        + 0.7152 * linear(fill.greenF())
-        + 0.0722 * linear(fill.blueF())
-    )
-    on_white = 1.05 / (luminance + 0.05)
-    on_black = (luminance + 0.05) / 0.05
-    return QColor("#ffffff" if on_white >= on_black else "#000000")
+    white, black = QColor("#ffffff"), QColor("#000000")
+    return white if contrast(white, fill) >= contrast(black, fill) else black
 
 
 def series_color(slot: int) -> str:
