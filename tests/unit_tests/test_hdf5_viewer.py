@@ -3601,10 +3601,14 @@ def test_the_two_motors_of_a_map_are_its_x_and_y_axes(qtbot, map_viewer):
 
 def open_hdf5_files() -> set[str]:
     """Paths of the files HDF5 has open in this process."""
-    return {
-        os.path.normpath(file_id.name.decode())
-        for file_id in h5py.h5f.get_obj_ids(types=h5py.h5f.OBJ_FILE)
-    }
+    paths = set()
+    for file_id in h5py.h5f.get_obj_ids(types=h5py.h5f.OBJ_FILE):
+        try:
+            paths.add(os.path.normpath(file_id.name.decode()))
+        except ValueError:
+            # A reader thread closed the file after the ids were listed.
+            continue
+    return paths
 
 
 def read_like_bec(path):
