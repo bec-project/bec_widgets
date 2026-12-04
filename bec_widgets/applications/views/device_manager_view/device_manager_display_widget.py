@@ -35,6 +35,7 @@ from bec_widgets.applications.views.device_manager_view.device_manager_dialogs.u
 from bec_widgets.utils.busy_loader import BusyStateWidget
 from bec_widgets.utils.colors import get_accent_colors
 from bec_widgets.utils.error_popups import SafeSlot
+from bec_widgets.utils.theme_utils import connect_theme_change
 from bec_widgets.utils.toolbars.actions import MaterialIconAction
 from bec_widgets.utils.toolbars.bundles import ToolbarBundle
 from bec_widgets.utils.toolbars.toolbar import ModularToolBar
@@ -91,18 +92,10 @@ class CustomBusyWidget(BusyStateWidget):
 
         # Cancel button
         self.cancel_button = QPushButton("Cancel Upload", parent=self)
-        self.cancel_button.setIcon(material_icon("cancel"))
         self.cancel_button.clicked.connect(self.cancel_requested.emit)
         self.cancel_button.setFixedSize(136, 36)
-        color = get_accent_colors()
-        self.cancel_button.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {color.emergency.name()};
-                color: white;
-                font-weight: 600;
-                border-radius: 6px;
-            }}
-            """)
+        self._style_cancel_button()
+        connect_theme_change(self, self._style_cancel_button)
 
         # Progress below the spinner, cancel button at the bottom
         self.content_layout.insertWidget(
@@ -112,6 +105,21 @@ class CustomBusyWidget(BusyStateWidget):
             Qt.AlignmentFlag.AlignHCenter,
         )
         self.content_layout.addWidget(self.cancel_button, 0, Qt.AlignmentFlag.AlignHCenter)
+
+    @SafeSlot()
+    @SafeSlot(str)
+    def _style_cancel_button(self, theme: str | None = None):
+        """Set the cancel icon and the emergency background from the current theme."""
+        self.cancel_button.setIcon(material_icon("cancel"))
+        color = get_accent_colors()
+        self.cancel_button.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {color.emergency.name()};
+                color: white;
+                font-weight: 600;
+                border-radius: 6px;
+            }}
+            """)
 
 
 class DeviceManagerDisplayWidget(DockAreaWidget):

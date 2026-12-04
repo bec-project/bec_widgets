@@ -24,6 +24,7 @@ from bec_widgets.utils.bec_list import BECList
 from bec_widgets.utils.bec_widget import BECWidget
 from bec_widgets.utils.colors import get_accent_colors
 from bec_widgets.utils.error_popups import SafeProperty, SafeSlot
+from bec_widgets.utils.theme_utils import connect_theme_change
 from bec_widgets.widgets.control.device_manager.components.ophyd_validation import (
     ConfigStatus,
     ConnectionStatus,
@@ -353,6 +354,7 @@ class LegendLabel(QtWidgets.QWidget):
         self._icons = get_validation_icons(
             colors=get_accent_colors(), icon_size=(18, 18), convert_to_pixmap=False
         )
+        self._icon_buttons: list[tuple[str, int, ValidationButton]] = []
         layout = QtWidgets.QGridLayout(self)
         layout.setContentsMargins(4, 0, 4, 0)
         layout.setSpacing(8)
@@ -368,6 +370,7 @@ class LegendLabel(QtWidgets.QWidget):
             icon_widget.setEnabled(False)
             icon_widget.setToolTip(f"Device Configuration: {status.description()}")
             layout.addWidget(icon_widget, 0, ii + 1)
+            self._icon_buttons.append(("config_status", status, icon_widget))
 
         # Connection Status Legend
         connection_status_legend = QtWidgets.QLabel("Connect Legend:")
@@ -385,7 +388,18 @@ class LegendLabel(QtWidgets.QWidget):
             icon_widget.setEnabled(False)
             icon_widget.setToolTip(f"Connection Status: {status.description()}")
             layout.addWidget(icon_widget, 1, ii + 1)
+            self._icon_buttons.append(("connection_status", status, icon_widget))
         layout.setColumnStretch(layout.columnCount(), 1)  # Counts as a column
+        connect_theme_change(self, self._on_theme_changed)
+
+    @SafeSlot(str)
+    def _on_theme_changed(self, theme: str) -> None:
+        """Rebuild the legend icons from the accent colours of the new theme."""
+        self._icons = get_validation_icons(
+            colors=get_accent_colors(), icon_size=(18, 18), convert_to_pixmap=False
+        )
+        for key, status, button in self._icon_buttons:
+            button.setIcon(self._icons[key][status])
 
 
 class OphydValidation(BECWidget, QtWidgets.QWidget):
@@ -424,9 +438,7 @@ class OphydValidation(BECWidget, QtWidgets.QWidget):
                 self._trigger_validation_started
             )
 
-        self._validation_icons = get_validation_icons(
-            colors=get_accent_colors(), icon_size=(32, 32), convert_to_pixmap=False
-        )
+        self._validation_icons = self._build_validation_icons()
 
         self._main_layout = QtWidgets.QVBoxLayout(self)
         self._main_layout.setContentsMargins(0, 0, 0, 0)
@@ -459,10 +471,20 @@ class OphydValidation(BECWidget, QtWidgets.QWidget):
             self._keep_visible_after_validation.remove(device_name)
             self._remove_device(device_name)
 
+    @staticmethod
+    def _build_validation_icons() -> dict:
+        """Build the validation icons from the accent colours of the current theme."""
+        return get_validation_icons(
+            colors=get_accent_colors(), icon_size=(32, 32), convert_to_pixmap=False
+        )
+
+    @SafeSlot(str)
     def apply_theme(self, theme: str):
-        """Apply the current theme to the widget."""
+        """Rebuild the accent-coloured icons and styles; accent colours differ between themes."""
         self._colors = get_accent_colors()
-        # TODO consider removing as accent colors are the same across themes, or am I wrong?
+        self._validation_icons = self._build_validation_icons()
+        for widget in self.list_widget.get_widgets():
+            widget.set_validation_icons(self._validation_icons)
         self._stop_validation_button.setStyleSheet(
             f"background-color: {self._colors.emergency.name()}; color: white; font-weight: bold; padding: 4px;"
         )

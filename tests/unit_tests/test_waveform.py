@@ -23,6 +23,7 @@ from bec_widgets.tests.client_mocks import (
     mocked_client,
     mocked_client_with_dap,
 )
+from bec_widgets.utils.colors import apply_theme, get_accent_colors
 from bec_widgets.widgets.plots.plot_base import UIMode
 from bec_widgets.widgets.plots.waveform.curve import DeviceSignal
 from bec_widgets.widgets.plots.waveform.settings.curve_settings.curve_tree import CurveTree
@@ -964,6 +965,27 @@ def test_request_dap_resubmits_on_roi_change_for_static_parent(
     wf.roi_region = None
     wf.request_dap()
     assert len(published) == 2
+
+
+def test_roi_region_follows_theme_change(qtbot, mocked_client):
+    """An existing ROI and one enabled after a theme switch use the new theme's accent colour."""
+    wf = create_widget(qtbot, Waveform, client=mocked_client)
+    wf.select_roi((1.0, 2.0))
+    light_default = get_accent_colors().default.name()
+
+    apply_theme("dark")
+    dark_default = get_accent_colors().default.name()
+    assert dark_default != light_default
+
+    region = wf._roi_manager._roi_wrapper.linear_region_selector
+    assert region.brush.color().name() == dark_default
+    assert region.hoverBrush.color().name() == dark_default
+
+    wf.toggle_roi(False)
+    wf.toggle_roi(True)
+    region = wf._roi_manager._roi_wrapper.linear_region_selector
+    assert region.brush.color().name() == dark_default
+    assert region.hoverBrush.color().name() == dark_default
 
 
 def test_request_dap_releases_proxy_when_nothing_published(

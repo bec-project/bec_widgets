@@ -7,6 +7,7 @@ from qtpy import QtCore, QtGui, QtWidgets
 
 from bec_widgets.utils.colors import get_accent_colors
 from bec_widgets.utils.error_popups import SafeSlot
+from bec_widgets.utils.theme_utils import connect_theme_change
 from bec_widgets.widgets.control.device_manager.components.ophyd_validation import (
     ConfigStatus,
     ConnectionStatus,
@@ -154,6 +155,9 @@ class ValidationListItem(QtWidgets.QWidget):
         self.main_layout.setContentsMargins(2, 2, 2, 2)
         self.main_layout.setSpacing(4)
         self._setup_ui()
+        # Icons passed in are owned by the parent, which pushes new ones on theme changes
+        if validation_icons is None:
+            connect_theme_change(self, self._on_theme_changed)
 
     ######################
     ### UI Setup Methods
@@ -199,6 +203,16 @@ class ValidationListItem(QtWidgets.QWidget):
     #######################
     ### Event Handlers
     #######################
+
+    @SafeSlot(str)
+    def _on_theme_changed(self, theme: str) -> None:
+        """Rebuild the icons from the accent colours of the new theme."""
+        self._colors = get_accent_colors()
+        self.set_validation_icons(
+            get_validation_icons(
+                colors=self._colors, icon_size=self._icon_size, convert_to_pixmap=False
+            )
+        )
 
     def _on_status_button_clicked(self) -> None:
         """Handle status button click event."""
@@ -249,6 +263,15 @@ class ValidationListItem(QtWidgets.QWidget):
             parent=self, timeout=timeout, connect=connect, force_connect=force_connect
         )
 
+    def _refresh_status_icons(self) -> None:
+        """Show the icons of the current config and connection status on the buttons."""
+        self.status_button.setIcon(
+            self._validation_icons["config_status"][self.device_model.config_status]
+        )
+        self.connection_button.setIcon(
+            self._validation_icons["connection_status"][self.device_model.connection_status]
+        )
+
     def _update_validation_status(
         self, validation_msg: str, config_status: int, connection_status: int
     ):
@@ -265,17 +288,23 @@ class ValidationListItem(QtWidgets.QWidget):
         self.device_model.config_status = ConfigStatus(config_status).value
         self.device_model.connection_status = ConnectionStatus(connection_status).value
 
-        # Update icons
-        self.status_button.setIcon(
-            self._validation_icons["config_status"][self.device_model.config_status]
-        )
-        self.connection_button.setIcon(
-            self._validation_icons["connection_status"][self.device_model.connection_status]
-        )
+        self._refresh_status_icons()
 
     ##########################
     ### Public Methods
     ##########################
+
+    def set_validation_icons(
+        self, validation_icons: dict[Literal["config_status", "connection_status"], dict]
+    ) -> None:
+        """
+        Replace the validation icons, e.g. after a theme change, and update the status buttons.
+
+        Args:
+            validation_icons (dict): Icons per status, as returned by get_validation_icons.
+        """
+        self._validation_icons = validation_icons
+        self._refresh_status_icons()
 
     @SafeSlot(str, int, int)
     def on_validation_finished(

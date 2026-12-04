@@ -32,7 +32,7 @@ from bec_widgets.applications.views.device_manager_view.device_manager_view impo
 )
 from bec_widgets.tests.client_mocks import mocked_client
 from bec_widgets.utils.busy_loader import BusyStateWidget
-from bec_widgets.utils.colors import apply_theme
+from bec_widgets.utils.colors import apply_theme, get_accent_colors
 from bec_widgets.widgets.control.device_manager.components import (
     DeviceTable,
     DMConfigView,
@@ -694,6 +694,27 @@ class TestDeviceManagerView:
         dark_window = QtWidgets.QApplication.palette().window().color()
         assert dark_window != light_window
         qtbot.waitUntil(lambda: card_color() == dark_window, timeout=2000)
+
+    @pytest.mark.parametrize("start, other", [("light", "dark"), ("dark", "light")])
+    def test_custom_busy_widget_cancel_button_follows_theme(
+        self, qtbot, mocked_client, start: str, other: str
+    ):
+        """The cancel icon and the emergency background are rebuilt on a theme change."""
+        apply_theme(start)
+        widget = CustomBusyWidget(client=mocked_client)
+        qtbot.addWidget(widget)
+
+        def icon_colour():
+            img = widget.cancel_button.icon().pixmap(48, 48).toImage()
+            pixels = [img.pixelColor(x, y) for y in range(img.height()) for x in range(img.width())]
+            return max(pixels, key=lambda c: c.alpha()).name()
+
+        before = icon_colour()
+        apply_theme(other)
+        text = QtWidgets.QApplication.palette().text().color().name()
+        assert text != before
+        assert icon_colour() == text
+        assert get_accent_colors().emergency.name() in widget.cancel_button.styleSheet()
 
     def test_device_manager_view_add_remove_device(
         self, device_manager_display_widget: DeviceManagerDisplayWidget, device_config

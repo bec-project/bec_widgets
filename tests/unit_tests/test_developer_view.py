@@ -15,13 +15,27 @@ import tempfile
 from unittest import mock
 
 import pytest
+from bec_qthemes import material_icon
 from qtpy.QtWidgets import QDialog
 
 from bec_widgets.applications.views.developer_view.developer_widget import DeveloperWidget
 from bec_widgets.tests.client_mocks import mocked_client
+from bec_widgets.utils.colors import apply_theme
 from bec_widgets.widgets.editors.monaco.monaco_dock import MonacoDock
 from bec_widgets.widgets.editors.monaco.monaco_widget import MonacoWidget
 from bec_widgets.widgets.utility.ide_explorer.ide_explorer import IDEExplorer
+
+
+def _icon_colour(icon) -> str | None:
+    """Return the colour of the first fully opaque pixel of an icon or pixmap."""
+    pixmap = icon.pixmap(24, 24) if hasattr(icon, "availableSizes") else icon
+    img = pixmap.toImage()
+    for y in range(img.height()):
+        for x in range(img.width()):
+            colour = img.pixelColor(x, y)
+            if colour.alpha() == 255:
+                return colour.name()
+    return None
 
 
 @pytest.fixture
@@ -176,6 +190,21 @@ class TestFileOperations:
         dock = developer_view.monaco._get_editor_dock(temp_python_file)
         if dock:
             assert not dock.icon().isNull()
+
+    def test_file_icon_follows_theme(self, developer_view, temp_python_file, qtbot):
+        """Script and macro tab icons are recoloured on a theme change."""
+        developer_view._open_new_file(temp_python_file, "scripts/local")
+        qtbot.waitUntil(
+            lambda: temp_python_file in developer_view.monaco._get_open_files(), timeout=2000
+        )
+        dock = developer_view.monaco._get_editor_dock(temp_python_file)
+        light = _icon_colour(dock.icon())
+
+        apply_theme("dark")
+
+        dark = _icon_colour(dock.icon())
+        assert dark != light
+        assert dark == _icon_colour(material_icon("script", size=(24, 24)))
 
     def test_save_functionality(self, developer_view, qtbot):
         """Test the save functionality."""
