@@ -4,14 +4,13 @@ import os
 import traceback
 from typing import TYPE_CHECKING, Literal
 
-import black
-import isort
 import qtmonaco
 from bec_lib.logger import bec_logger
 from qtpy.QtCore import Signal
 from qtpy.QtWidgets import QApplication, QDialog, QVBoxLayout, QWidget
 
 from bec_widgets.utils.bec_widget import BECWidget
+from bec_widgets.utils.code_format import format_python
 from bec_widgets.utils.colors import get_theme_name
 from bec_widgets.utils.error_popups import SafeSlot
 
@@ -133,20 +132,7 @@ class MonacoWidget(BECWidget, QWidget):
         if not self.editor:
             return
         try:
-            content = self.get_text()
-            try:
-                formatted_content = black.format_str(content, mode=black.Mode(line_length=100))
-            except Exception:  # black.NothingChanged or other formatting exceptions
-                formatted_content = content
-
-            config = isort.Config(
-                profile="black",
-                line_length=100,
-                multi_line_output=3,
-                include_trailing_comma=False,
-                known_first_party=["bec_widgets"],
-            )
-            formatted_content = isort.code(formatted_content, config=config)
+            formatted_content = format_python(self.get_text(), self.current_file or "editor.py")
             self.set_text(formatted_content, file_name=self.current_file)
         except Exception:
             content = traceback.format_exc()

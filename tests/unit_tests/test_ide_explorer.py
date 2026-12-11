@@ -51,8 +51,9 @@ def test_script_section_info_button_opens_help_popup(ide_explorer, qtbot):
 
     scripts_section.header_info_button.click()
     qtbot.waitUntil(
-        lambda: scripts_section._help_tooltip is not None
-        and scripts_section._help_tooltip.isVisible(),
+        lambda: (
+            scripts_section._help_tooltip is not None and scripts_section._help_tooltip.isVisible()
+        ),
         timeout=1000,
     )
 
@@ -206,8 +207,10 @@ def test_file_selection_highlight_is_global_across_scripts_and_macros(ide_explor
         return None
 
     qtbot.waitUntil(
-        lambda: get_index(scripts_browser, "script.py") is not None
-        and get_index(macros_browser, "macro.py") is not None,
+        lambda: (
+            get_index(scripts_browser, "script.py") is not None
+            and get_index(macros_browser, "macro.py") is not None
+        ),
         timeout=5000,
     )
 
@@ -266,8 +269,10 @@ def test_modifier_file_selection_keeps_existing_highlights(ide_explorer, qtbot, 
         return None
 
     qtbot.waitUntil(
-        lambda: get_index(scripts_browser, "script.py") is not None
-        and get_index(macros_browser, "macro.py") is not None,
+        lambda: (
+            get_index(scripts_browser, "script.py") is not None
+            and get_index(macros_browser, "macro.py") is not None
+        ),
         timeout=5000,
     )
 

@@ -8,7 +8,6 @@ from bec_widgets.cli.client_utils import BECGuiClient
 
 
 class WidgetContainerUtils:
-
     # We need one handler that checks if a WIDGET of a given name is already created for that DOCKAREA
     # 1. If the name exists, then it depends whether the name was auto-generated -> add _1 to the name
     #    or alternatively raise an error that it can't be added again ( just raise an error)

@@ -924,8 +924,7 @@ class MultiWaveform(PlotBase):
             )
         except Exception as exc:  # pylint: disable=broad-except
             logger.warning(
-                f"Failed to configure multi waveform data subscription for "
-                f"{device}.{signal}: {exc}"
+                f"Failed to configure multi waveform data subscription for {device}.{signal}: {exc}"
             )
             self._cleanup_data_api_subscription()
             self._set_connection_status("error", str(exc))

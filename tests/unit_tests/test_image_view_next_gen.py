@@ -1895,8 +1895,10 @@ def test_active_pin_label_intensity_updates_on_image_update(qtbot, mocked_client
     bec_image_view._render_image_data(np.arange(25).reshape(5, 5) + 100)
 
     qtbot.waitUntil(
-        lambda: bec_image_view.crosshair.pinned_label.toPlainText()
-        == "pin (2.500, 3.500)\nIntensity: 113.000",
+        lambda: (
+            bec_image_view.crosshair.pinned_label.toPlainText()
+            == "pin (2.500, 3.500)\nIntensity: 113.000"
+        ),
         timeout=500,
     )
 
@@ -1920,8 +1922,10 @@ def test_image_update_does_not_replay_active_crosshair_mouse_handling(
     bec_image_view._render_image_data(np.arange(25).reshape(5, 5) + 100)
 
     qtbot.waitUntil(
-        lambda: bec_image_view.crosshair.pinned_label.toPlainText()
-        == "pin (2.500, 3.500)\nIntensity: 113.000",
+        lambda: (
+            bec_image_view.crosshair.pinned_label.toPlainText()
+            == "pin (2.500, 3.500)\nIntensity: 113.000"
+        ),
         timeout=500,
     )
     assert mouse_moves == []
@@ -1944,8 +1948,10 @@ def test_detached_pin_label_intensity_updates_on_image_update(qtbot, mocked_clie
     bec_image_view._render_image_data(np.arange(25).reshape(5, 5) + 200)
 
     qtbot.waitUntil(
-        lambda: bec_image_view._detached_pin["label"].toPlainText()
-        == "pin (2.500, 3.500)\nIntensity: 213.000",
+        lambda: (
+            bec_image_view._detached_pin["label"].toPlainText()
+            == "pin (2.500, 3.500)\nIntensity: 213.000"
+        ),
         timeout=500,
     )
 
@@ -1998,8 +2004,10 @@ def test_device_selection_syncs_from_properties(qtbot, mocked_client, monkeypatc
 
     device_selection = view.toolbar.components.get_action("device_selection").widget
     qtbot.waitUntil(
-        lambda: device_selection.device_combo_box.currentText() == "eiger"
-        and device_selection.signal_combo_box.currentText() == "img2d",
+        lambda: (
+            device_selection.device_combo_box.currentText() == "eiger"
+            and device_selection.signal_combo_box.currentText() == "img2d"
+        ),
         timeout=1000,
     )
 

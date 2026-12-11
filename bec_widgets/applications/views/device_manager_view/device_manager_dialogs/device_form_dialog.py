@@ -126,7 +126,6 @@ class DeviceManagerOphydValidationDialog(QtWidgets.QDialog):
 
 
 class DeviceFormDialog(QtWidgets.QDialog):
-
     # Signal emitted when device configuration is accepted, only
     # emitted when the user clicks the "Add Device" button
     # The integer values indicate if the device config was

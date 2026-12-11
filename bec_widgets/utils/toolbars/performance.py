@@ -33,7 +33,6 @@ def performance_bundle(components: ToolbarComponents) -> ToolbarBundle:
 
 
 class PerformanceConnection(BundleConnection):
-
     def __init__(self, components: ToolbarComponents, target_widget=None):
         self.bundle_name = "performance"
         self.components = components

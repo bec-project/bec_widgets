@@ -63,7 +63,8 @@ class AutoUpdates(BECMainWindow):
         Disconnect all connections for the auto updates.
         """
         self.bec_dispatcher.disconnect_slot(
-            self._on_scan_status, MessageEndpoints.scan_status()  # type: ignore
+            self._on_scan_status,
+            MessageEndpoints.scan_status(),  # type: ignore
         )
 
     @property

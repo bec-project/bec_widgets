@@ -40,7 +40,6 @@ if TYPE_CHECKING:
     )
     from scipy.spatial import cKDTree
 else:
-
     CloughTocher2DInterpolator, LinearNDInterpolator, NearestNDInterpolator = lazy_import_from(
         "scipy.interpolate",
         ["CloughTocher2DInterpolator", "LinearNDInterpolator", "NearestNDInterpolator"],

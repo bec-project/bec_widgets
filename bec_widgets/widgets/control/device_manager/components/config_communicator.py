@@ -14,7 +14,6 @@ class _CommSignals(QObject):
 
 
 class CommunicateConfigAction(QRunnable):
-
     def __init__(
         self,
         config_helper: ConfigHelper,

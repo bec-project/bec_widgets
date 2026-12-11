@@ -9,7 +9,6 @@ from bec_widgets.utils.colors import apply_theme
 
 
 class DarkModeButton(BECWidget, QWidget):
-
     ICON_NAME = "dark_mode"
     PLUGIN = True
     RPC = False
@@ -99,7 +98,6 @@ class DarkModeButton(BECWidget, QWidget):
 
 
 if __name__ == "__main__":
-
     app = QApplication([])
     apply_theme("dark")
     w = DarkModeButton()

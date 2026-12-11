@@ -59,8 +59,7 @@ Console scripts declared in `pyproject.toml`:
 - `bec-designer` — Qt Designer with BEC widget plugins loaded
 - `bw-generate-cli` — regenerates RPC client and Designer plugin stubs
 
-Treat `pyproject.toml` as the source of truth for dependencies, scripts, Black, isort, and pylint
-behavior.
+Treat `pyproject.toml` as the source of truth for dependencies, scripts, ruff, and pylint behavior.
 
 ## Local Overlay
 
@@ -125,8 +124,7 @@ class MyMotorWidget(BECWidget, QWidget):
         )
 
     @SafeSlot(dict, dict)
-    def on_readback(self, data: dict, meta: dict):
-        ...
+    def on_readback(self, data: dict, meta: dict): ...
 
     @SafeSlot(float)
     def move(self, position: float):
@@ -212,7 +210,7 @@ CI also relies on `pytest-xvfb` when `xvfb` is available.
 ## Style And Change Hygiene
 
 - Python 3.11+, 4-space indentation, 100-character line limit
-- run Black and isort on changed files or the affected package
+- run `ruff format` and `ruff check --fix` (import sorting) on changed files or the affected package
 - use `f`-strings instead of `%` formatting or `str.format()`
 - use `pathlib` instead of manual path-string manipulation
 - type-annotate new public methods
@@ -222,8 +220,8 @@ CI also relies on `pytest-xvfb` when `xvfb` is available.
 Whole-repo formatting equivalents:
 
 ```bash
-black --line-length=100 --skip-magic-trailing-comma .
-isort --line-length=100 --profile=black --multi-line=3 --trailing-comma .
+ruff format .
+ruff check --fix .
 ```
 
 Pylint runs in CI. Do not introduce new warnings.

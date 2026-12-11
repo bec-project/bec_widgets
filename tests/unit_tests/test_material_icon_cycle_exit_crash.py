@@ -57,6 +57,6 @@ def test_material_icons_in_cyclic_garbage_do_not_crash():
     proc = subprocess.run(
         [sys.executable, "-c", _SCRIPT], capture_output=True, text=True, timeout=150, env=env
     )
-    assert (
-        proc.returncode == 0 and "collected" in proc.stdout
-    ), f"child exited with {proc.returncode}\n{proc.stdout[-2000:]}\n{proc.stderr[:4000]}"
+    assert proc.returncode == 0 and "collected" in proc.stdout, (
+        f"child exited with {proc.returncode}\n{proc.stdout[-2000:]}\n{proc.stderr[:4000]}"
+    )

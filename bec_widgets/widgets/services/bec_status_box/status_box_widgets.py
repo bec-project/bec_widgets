@@ -149,7 +149,9 @@ class StatusHeader(QFrame):
         self.restart_button.setToolTip(
             "Restart BEC server"
             if can_restart
-            else "Restart in progress" if running else "Restart needs SciHub to be running"
+            else "Restart in progress"
+            if running
+            else "Restart needs SciHub to be running"
         )
         self.spinner.setVisible(running)
         self.dot.setVisible(not running)

@@ -2,14 +2,13 @@ While BEC Widgets is shipped with BSD-3-Clause license, it includes third-party 
 
 Core Dependencies:
 - BEC: BSD-3-Clause License, see [here](https://github.com/bec-project/bec/blob/main/LICENSE)
-- black: MIT License, see [here](https://github.com/psf/black/blob/main/LICENSE)
-- isort: MIT License, see [here](https://github.com/PyCQA/isort/blob/main/LICENSE)
 - pydantic: MIT License, see [here](https://github.com/pydantic/pydantic/blob/main/LICENSE)
 - pyqtgraph: MIT License, see [here](https://github.com/pyqtgraph/pyqtgraph/blob/master/LICENSE.txt)
 - PySide6: LGPLv3 License, see [here](https://doc.qt.io/qtforpython/licenses.html)
 - qtconsole: BSD-3-Clause License, see [here](https://github.com/spyder-ide/qtconsole/blob/main/LICENSE)
 - qtpy: MIT License, see [here](https://github.com/spyder-ide/qtpy/blob/master/LICENSE.txt)
 - qtmonaco: BSD-3-Clause License, see [here](https://github.com/bec-project/qtmonaco/blob/main/LICENSE)
+- ruff: MIT License, see [here](https://github.com/astral-sh/ruff/blob/main/LICENSE)
 - thefuzz: MIT License, see [here](https://github.com/seatgeek/thefuzz/blob/master/LICENSE.txt)
 
 

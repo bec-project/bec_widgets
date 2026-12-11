@@ -9,11 +9,10 @@ import sys
 from pathlib import Path
 from typing import get_overloads
 
-import black
-import isort
 from bec_lib.logger import bec_logger
 from qtpy.QtCore import Property as QtProperty
 
+from bec_widgets.utils.code_format import format_python
 from bec_widgets.utils.generate_designer_plugin import (
     DesignerPluginGenerator,
     DesignerPluginInfo,
@@ -229,26 +228,12 @@ class {class_name}(RPCBase):\n"""
 
     def write(self, file_name: str):
         """
-        Write the content to a file, automatically formatted with black.
+        Write the content to a file, formatted with ruff.
 
         Args:
             file_name(str): The name of the file to write to.
         """
-        # Combine header and content, then format with black
-        full_content = self.header + "\n" + self.content
-        try:
-            formatted_content = black.format_str(full_content, mode=black.Mode(line_length=100))
-        except black.NothingChanged:
-            formatted_content = full_content
-
-        config = isort.Config(
-            profile="black",
-            line_length=100,
-            multi_line_output=3,
-            include_trailing_comma=False,
-            known_first_party=["bec_widgets"],
-        )
-        formatted_content = isort.code(formatted_content, config=config)
+        formatted_content = format_python(self.header + "\n" + self.content, file_name)
 
         with open(file_name, "w", encoding="utf-8") as file:
             file.write(formatted_content)
@@ -288,19 +273,7 @@ widget_icons = {
 }
 """
 
-    try:
-        formatted_content = black.format_str(content, mode=black.Mode(line_length=100))
-    except black.NothingChanged:
-        formatted_content = content
-
-    config = isort.Config(
-        profile="black",
-        line_length=100,
-        multi_line_output=3,
-        include_trailing_comma=False,
-        known_first_party=["bec_widgets"],
-    )
-    formatted_content = isort.code(formatted_content, config=config)
+    formatted_content = format_python(content, file_name)
 
     with open(file_name, "w", encoding="utf-8") as file:
         file.write(formatted_content)

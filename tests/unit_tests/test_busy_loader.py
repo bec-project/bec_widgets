@@ -104,8 +104,10 @@ def test_becwidget_overlay_frame_geometry_and_style(qtbot, widget_busy):
     outer = overlay.rect()
     # Ensure resizeEvent has run and frame geometry is updated
     qtbot.waitUntil(
-        lambda: frame.geometry().width() == outer.width() - 20
-        and frame.geometry().height() == outer.height() - 20
+        lambda: (
+            frame.geometry().width() == outer.width() - 20
+            and frame.geometry().height() == outer.height() - 20
+        )
     )
 
     inner = frame.geometry()

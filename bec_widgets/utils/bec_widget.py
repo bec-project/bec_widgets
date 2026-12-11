@@ -208,7 +208,6 @@ class BECWidget(BECConnector):
             return None
         overlay = getattr(self, "_busy_overlay", None)
         if overlay is None:
-
             overlay = install_busy_loader(target=self, start_loading=False)
             self._busy_overlay = overlay
 

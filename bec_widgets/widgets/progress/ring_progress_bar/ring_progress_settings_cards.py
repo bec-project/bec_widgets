@@ -46,7 +46,7 @@ class RingCardWidget(QFrame):
         bg = self._get_theme_color("BORDER")
         self.setStyleSheet(f"""
             #RingCardWidget {{
-                border: 1px solid {bg.name() if bg else '#CCCCCC'};
+                border: 1px solid {bg.name() if bg else "#CCCCCC"};
                 border-radius: 4px;
             }}
             """)

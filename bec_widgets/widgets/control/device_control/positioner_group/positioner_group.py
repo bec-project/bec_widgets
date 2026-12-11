@@ -15,7 +15,6 @@ logger = bec_logger.logger
 
 
 class PositionerGroupBox(QGroupBox):
-
     position_update = Signal(float)
 
     def __init__(self, parent, dev_name):

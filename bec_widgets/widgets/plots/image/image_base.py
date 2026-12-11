@@ -382,7 +382,6 @@ class ImageBase(PlotBase):
     def _init_image_base_toolbar(self):
 
         try:
-
             # ROI Actions
             self.toolbar.add_bundle(image_roi_bundle(self.toolbar.components))
             self.toolbar.connect_bundle(

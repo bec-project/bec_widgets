@@ -37,7 +37,6 @@ def axis_popup_bundle(components: ToolbarComponents) -> ToolbarBundle:
 
 
 class AxisSettingsPopupConnection(BundleConnection):
-
     def __init__(self, components: ToolbarComponents, target_widget=None):
         self.bundle_name = "axis_popup"
         self.components = components

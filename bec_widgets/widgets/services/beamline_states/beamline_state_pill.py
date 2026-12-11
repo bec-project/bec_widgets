@@ -573,8 +573,7 @@ class BeamlineStatePill(BECWidget, QWidget):
                 )
             )
             self._interlock_button.setToolTip(
-                "Not watched by the scan interlock.\n"
-                "Click to add this state to the scan interlock."
+                "Not watched by the scan interlock.\nClick to add this state to the scan interlock."
             )
 
     @staticmethod

@@ -64,7 +64,6 @@ def rpc_exception_hook(err_func):
 
 
 class SingleshotRPCRepeat:
-
     def __init__(self, max_delay: int = 2000):
         self.max_delay = max_delay
         self.accumulated_delay = 0
@@ -77,7 +76,6 @@ class SingleshotRPCRepeat:
 
 
 class RPCServer:
-
     client: BECClient
 
     def __init__(

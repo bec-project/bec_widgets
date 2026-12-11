@@ -19,7 +19,10 @@ from bec_widgets.widgets.containers.main_window.addons.notification_center.notif
 def toast(qtbot):
     """Return a NotificationToast with a very short lifetime (50 ms) for fast tests."""
     t = NotificationToast(
-        title="Test Title", body="Test Body", kind=SeverityKind.WARNING, lifetime_ms=50  # 0.05 s
+        title="Test Title",
+        body="Test Body",
+        kind=SeverityKind.WARNING,
+        lifetime_ms=50,  # 0.05 s
     )
     qtbot.addWidget(t)
     qtbot.waitExposed(t)

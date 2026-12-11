@@ -180,7 +180,6 @@ class TestDocstringView:
         with mock.patch(
             "bec_widgets.widgets.control.device_manager.components.dm_docstring_view.get_plugin_class"
         ) as mock_get_plugin_class:
-
             # Mock a valid class retrieval
             mock_get_plugin_class.return_value = NumPyStyleClass
             docstring_view.set_device_class("NumPyStyleClass")
@@ -932,7 +931,6 @@ class TestOphydValidation:
         # Finish validation
 
         with mock.patch.object(validation_list_item._spinner, "stop") as mock_spinner_stop:
-
             # I. successful validation
             validation_list_item.on_validation_finished(
                 validation_msg="Finished",
@@ -1509,7 +1507,6 @@ class TestOphydValidation:
 
 
 class TestDeviceConfigTemplate:
-
     def test_try_literal_eval(self):
         """Test the _try_literal_eval static method."""
         # handle booleans

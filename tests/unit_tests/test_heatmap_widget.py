@@ -187,7 +187,6 @@ def test_heatmap_on_scan_status_no_scan_id(heatmap_widget):
 
     scan_msg = messages.ScanStatusMessage(scan_id=None, status="open", metadata={}, info={})
     with mock.patch.object(heatmap_widget, "reset") as mock_reset:
-
         heatmap_widget.on_scan_status(scan_msg.content, scan_msg.metadata)
         mock_reset.assert_not_called()
 

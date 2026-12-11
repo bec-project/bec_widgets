@@ -326,13 +326,15 @@ def test_scan_history_browser(qtbot, scan_history_browser, scan_history_msg, sca
 
     # Both metadata and device viewers should be updated with the first scan
     qtbot.waitUntil(
-        lambda: scan_history_browser.scan_history_metadata_viewer.scan_history_msg
-        == scan_history_msg_2,
+        lambda: (
+            scan_history_browser.scan_history_metadata_viewer.scan_history_msg == scan_history_msg_2
+        ),
         timeout=2000,
     )
     qtbot.waitUntil(
-        lambda: scan_history_browser.scan_history_device_viewer.scan_history_msg
-        == scan_history_msg_2,
+        lambda: (
+            scan_history_browser.scan_history_device_viewer.scan_history_msg == scan_history_msg_2
+        ),
         timeout=2000,
     )
 
