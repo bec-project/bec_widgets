@@ -734,7 +734,7 @@ def test_beamline_state_manager_section_headers_are_widgets(qtbot, mocked_client
     header_index = model.index(0, 0)
 
     assert delegate.sizeHint(QStyleOptionViewItem(), header_index).height() == (
-        delegate.HEADER_HEIGHT
+        delegate.HEADER_HEIGHT + 2 * delegate.ROW_PADDING
     )
     assert model.flags(header_index) == Qt.ItemFlag.NoItemFlags
 
@@ -1129,3 +1129,23 @@ def test_add_beamline_state_dialog_cleanup_deletes_device_widgets(qtbot, mocked_
 
     assert not shiboken6.isValid(device)
     assert not shiboken6.isValid(signal)
+
+
+def test_beamline_state_manager_rows_span_the_full_list_width(qtbot, mocked_client):
+    beamline_state_manager = create_widget(qtbot, BeamlineStateManager, client=mocked_client)
+    beamline_state_manager.resize(400, 300)
+    beamline_state_manager.update_available_states({"states": [_limits_state()]}, {})
+    beamline_state_manager.show()
+    qtbot.waitExposed(beamline_state_manager)
+
+    view = beamline_state_manager._view
+    delegate = beamline_state_manager._delegate
+    pill = beamline_state_manager._state_pills["limits"]
+    row = view.visualRect(beamline_state_manager._model.index_for_name("limits"))
+
+    # Rows keep their vertical padding; nothing pads them at the sides.
+    assert view.spacing() == 0
+    assert (row.x(), row.width()) == (0, view.viewport().width())
+    qtbot.waitUntil(lambda: (pill.x(), pill.y()) == (0, delegate.ROW_PADDING))
+    margins = beamline_state_manager.layout().contentsMargins()
+    assert (margins.left(), margins.right()) == (4, 4)
