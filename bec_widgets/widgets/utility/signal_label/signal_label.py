@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, Sequence
 import numpy as np
 from bec_lib.data_api import SubscriptionUpdate
 from bec_lib.device import Device, Signal
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtCore import Signal as QSignal
 from qtpy.QtWidgets import (
     QApplication,

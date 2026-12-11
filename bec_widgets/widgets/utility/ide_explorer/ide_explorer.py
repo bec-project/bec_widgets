@@ -6,7 +6,7 @@ import re
 import shutil
 from typing import Literal
 
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtCore import Signal
 from qtpy.QtWidgets import QInputDialog, QMessageBox, QVBoxLayout, QWidget
 

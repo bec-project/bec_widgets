@@ -1,6 +1,6 @@
 # pylint: disable=missing-function-docstring, missing-module-docstring, unused-import
 import pytest
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtCore import Qt
 from qtpy.QtWidgets import QInputDialog
 

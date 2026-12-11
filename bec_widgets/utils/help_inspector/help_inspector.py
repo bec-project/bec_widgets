@@ -5,7 +5,7 @@ from typing import Callable
 from uuid import uuid4
 
 from bec_lib.logger import bec_logger
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy import QtCore, QtWidgets
 
 from bec_widgets.utils.bec_widget import BECWidget

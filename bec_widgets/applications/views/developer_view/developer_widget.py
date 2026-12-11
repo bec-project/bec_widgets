@@ -5,7 +5,7 @@ import re
 import markdown
 from bec_lib.endpoints import MessageEndpoints
 from bec_lib.script_executor import upload_script
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtGui import QKeySequence, QShortcut
 from qtpy.QtWidgets import QTextEdit
 

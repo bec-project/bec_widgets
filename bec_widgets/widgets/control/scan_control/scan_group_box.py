@@ -2,7 +2,7 @@ from typing import Literal, Sequence
 
 import shiboken6
 from bec_lib.logger import bec_logger
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtCore import Property, Qt, Signal, Slot
 from qtpy.QtWidgets import (
     QCheckBox,

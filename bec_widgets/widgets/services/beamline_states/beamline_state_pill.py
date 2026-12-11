@@ -4,7 +4,7 @@ from typing import Any
 
 from bec_lib import bl_states, messages
 from bec_lib.endpoints import MessageEndpoints
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy.QtCore import Property, QEasingCurve, QPropertyAnimation, Qt, Signal
 from qtpy.QtGui import QColor, QMouseEvent, QPalette
 from qtpy.QtWidgets import (

@@ -6,7 +6,7 @@ import pytest
 from bec_lib.data_api import SourceData, SubscriptionUpdate
 from bec_lib.endpoints import MessageEndpoints
 from bec_lib.messages import DeviceMessage
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from qtpy import QtCore
 from qtpy.QtWidgets import QDialogButtonBox, QLabel
 

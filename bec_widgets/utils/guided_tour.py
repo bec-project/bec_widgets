@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import louie
 from bec_lib.logger import bec_logger
-from bec_qthemes import material_icon
+from bec_material_icons import material_icon
 from louie import saferef
 from qtpy.QtCore import QEvent, QObject, QRect, Qt, Signal
 from qtpy.QtGui import QAction, QColor, QKeySequence, QPainter, QPen, QShortcut
