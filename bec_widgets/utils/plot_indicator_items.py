@@ -13,7 +13,6 @@ logger = bec_logger.logger
 class BECIndicatorItem(QObject):
     def __init__(self, plot_item: pg.PlotItem = None, parent=None):
         super().__init__(parent=parent)
-        self.accent_colors = get_accent_colors()
         self.plot_item = plot_item
         self._item_on_plot = False
         self._pos = None
@@ -43,6 +42,9 @@ class BECIndicatorItem(QObject):
         a tuple (x,y) or a single value, i.e. x position where y position is fixed.
         """
         raise NotImplementedError("Method set_position not implemented")
+
+    def refresh_theme_colors(self) -> None:
+        """Recolour the item with the accent colours of the current theme."""
 
     def check_log(self):
         """Checks if the x or y axis is in log scale and updates the internal state accordingly."""
@@ -117,7 +119,7 @@ class BECTickItem(BECIndicatorItem):
 
         self.plot_item.layout.addItem(self.tick_item, 2, 1)
         self.tick_item.setOrientation("top")
-        self.tick = self.tick_item.addTick(0, movable=False, color=self.accent_colors.highlight)
+        self.tick = self.tick_item.addTick(0, movable=False, color=get_accent_colors().highlight)
         self.update_tick_pos_y()
         self.plot_item.vb.sigXRangeChanged.connect(self.update_range)
         self.plot_item.ctrl.logXCheck.checkStateChanged.connect(self.check_log)
@@ -133,6 +135,11 @@ class BECTickItem(BECIndicatorItem):
         new_pos = self.plot_item.vb.geometry().bottom()
         new_pos = self.tick_item.mapFromParent(QPointF(pos.x(), new_pos))
         self.tick.setPos(new_pos)
+
+    def refresh_theme_colors(self) -> None:
+        """Recolour the tick with the highlight colour of the current theme."""
+        if self.tick_item is not None and self.tick is not None:
+            self.tick_item.setTickColor(self.tick, get_accent_colors().highlight)
 
     def remove_from_plot(self):
         """Remove the tick item from the view box or plot item."""
@@ -216,18 +223,24 @@ class BECArrowItem(BECIndicatorItem):
             logger.warning(f"Arrow item was already destroyed, cannot be created")
             return
 
-        self.arrow_item.setStyle(
-            angle=-90,
-            pen=pg.mkPen(self.accent_colors.emergency, width=1),
-            brush=pg.mkBrush(self.accent_colors.highlight),
-            headLen=20,
-        )
+        self.arrow_item.setStyle(angle=-90, headLen=20)
+        self.refresh_theme_colors()
         self.arrow_item.setVisible(True)
         if self.plot_item is not None:
             self.plot_item.addItem(self.arrow_item)
             self.plot_item.ctrl.logXCheck.checkStateChanged.connect(self.check_log)
             self.plot_item.ctrl.logYCheck.checkStateChanged.connect(self.check_log)
             self.item_on_plot = True
+
+    def refresh_theme_colors(self) -> None:
+        """Recolour the arrow with the accent colours of the current theme."""
+        if self.arrow_item is None:
+            return
+        accent_colors = get_accent_colors()
+        self.arrow_item.setStyle(
+            pen=pg.mkPen(accent_colors.emergency, width=1),
+            brush=pg.mkBrush(accent_colors.highlight),
+        )
 
     def remove_from_plot(self):
         """Remove the arrow item from the view box or plot item."""

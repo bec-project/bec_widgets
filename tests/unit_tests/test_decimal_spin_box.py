@@ -1,8 +1,10 @@
 # pylint: disable=missing-function-docstring, missing-module-docstring, unused-import
 import pytest
+from bec_qthemes import material_icon
 from qtpy.QtCore import Qt
 from qtpy.QtWidgets import QInputDialog
 
+from bec_widgets.utils.colors import apply_theme
 from bec_widgets.widgets.utility.spinbox.decimal_spinbox import BECSpinBox
 
 
@@ -66,3 +68,25 @@ def test_spinbox_value_change(spinbox_fixture):
     assert spinbox.value() == 0.0
     spinbox.setValue(123.456)
     assert spinbox.value() == 123.46
+
+
+def _icon_colour(icon) -> str | None:
+    """Return the colour of the first fully opaque pixel of an icon or pixmap."""
+    pixmap = icon.pixmap(20, 20) if hasattr(icon, "availableSizes") else icon
+    img = pixmap.toImage()
+    for y in range(img.height()):
+        for x in range(img.width()):
+            colour = img.pixelColor(x, y)
+            if colour.alpha() == 255:
+                return colour.name()
+    return None
+
+
+def test_setting_button_icon_follows_theme(spinbox_fixture):
+    light = _icon_colour(spinbox_fixture.setting_button.icon())
+
+    apply_theme("dark")
+
+    dark = _icon_colour(spinbox_fixture.setting_button.icon())
+    assert dark != light
+    assert dark == _icon_colour(material_icon("settings"))

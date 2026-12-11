@@ -195,33 +195,40 @@ class CurveRow(QTreeWidgetItem):
 
         # Delete button
         self.delete_button = QToolButton()
-        delete_icon = material_icon(
-            "delete",
-            size=(20, 20),
-            convert_to_pixmap=False,
-            filled=False,
-            color=self.DELETE_BUTTON_COLOR,
-        )
-        self.delete_button.setIcon(delete_icon)
         self.delete_button.clicked.connect(lambda: self.remove_self())
         actions_layout.addWidget(self.delete_button)
 
         # If device row, add "Add DAP" button
         if self.source in ("device", "history"):
             self.add_dap_button = QToolButton()
-            analysis_icon = material_icon(
-                "monitoring",
-                size=(20, 20),
-                convert_to_pixmap=False,
-                filled=False,
-                color=self.app.theme.colors["FG"].toTuple(),
-            )
-            self.add_dap_button.setIcon(analysis_icon)
             self.add_dap_button.setToolTip("Add DAP")
             self.add_dap_button.clicked.connect(lambda: self.add_dap_row())
             actions_layout.addWidget(self.add_dap_button)
+        self.update_icons()
 
         self.tree.setItemWidget(self, 0, self.actions_widget)
+
+    def update_icons(self):
+        """Paint the action icons in the current theme's colours; called again on theme changes."""
+        self.delete_button.setIcon(
+            material_icon(
+                "delete",
+                size=(20, 20),
+                convert_to_pixmap=False,
+                filled=False,
+                color=self.DELETE_BUTTON_COLOR,
+            )
+        )
+        if hasattr(self, "add_dap_button"):
+            self.add_dap_button.setIcon(
+                material_icon(
+                    "monitoring",
+                    size=(20, 20),
+                    convert_to_pixmap=False,
+                    filled=False,
+                    color=self.app.theme.colors["FG"].toTuple(),
+                )
+            )
 
     def _init_source_ui(self):
         """Create columns 1 and 2. For device rows, we have device/entry edits; for dap rows, label/model combo."""
@@ -750,6 +757,12 @@ class CurveTree(BECWidget, QWidget):
                     if isinstance(child, CurveRow):
                         curves.append(child.export_data())
         return curves
+
+    @SafeSlot(str)
+    def apply_theme(self, theme: str):
+        """Repaint the row icons, which carry the theme's text colour, in the new theme."""
+        for item in self.all_items:
+            item.update_icons()
 
     def expand_all_daps(self):
         """Expand all top-level rows to reveal child DAP rows."""

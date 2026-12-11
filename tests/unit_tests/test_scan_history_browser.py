@@ -3,10 +3,10 @@ from unittest import mock
 import pytest
 from bec_lib.messages import ScanHistoryMessage, _StoredDataInfo
 from pytestqt import qtbot
-from qtpy import QtCore
+from qtpy import QtCore, QtGui
 
 from bec_widgets.tests.client_mocks import mocked_client
-from bec_widgets.utils.colors import get_accent_colors
+from bec_widgets.utils.colors import apply_theme, get_accent_colors
 from bec_widgets.widgets.services.scan_history_browser.components import (
     ScanHistoryDeviceViewer,
     ScanHistoryMetadataViewer,
@@ -15,6 +15,17 @@ from bec_widgets.widgets.services.scan_history_browser.components import (
 from bec_widgets.widgets.services.scan_history_browser.scan_history_browser import (
     ScanHistoryBrowser,
 )
+
+
+def _icon_colour(icon: QtGui.QIcon | QtGui.QPixmap) -> str | None:
+    """Return the colour of the most opaque pixel of an icon, rendered at its native size."""
+    if isinstance(icon, QtGui.QIcon):
+        sizes = icon.availableSizes()
+        icon = icon.pixmap(sizes[0] if sizes else QtCore.QSize(24, 24))
+    img = icon.toImage()
+    pixels = [img.pixelColor(x, y) for y in range(img.height()) for x in range(img.width())]
+    colour = max(pixels, key=lambda c: c.alpha(), default=None)
+    return colour.name() if colour is not None and colour.alpha() > 0 else None
 
 
 @pytest.fixture
@@ -373,3 +384,42 @@ def test_scan_history_browser(qtbot, scan_history_browser, scan_history_msg, sca
         lambda: scan_history_browser.scan_history_device_viewer.scan_history_msg is None,
         timeout=2000,
     )
+
+
+def test_scan_history_device_viewer_plot_icon_follows_theme(qtbot, scan_history_device_viewer):
+    """The play icon of the plotting button takes the new success colour after a theme switch."""
+    button = scan_history_device_viewer.request_plotting_button
+    assert _icon_colour(button.icon()) == get_accent_colors().success.name()
+    apply_theme("dark")
+    qtbot.wait(10)
+    assert _icon_colour(button.icon()) == get_accent_colors().success.name()
+
+
+def test_scan_history_metadata_viewer_copy_icon_follows_theme(
+    qtbot, scan_history_metadata_viewer, scan_history_msg
+):
+    """Existing copy buttons get the new theme's text colour after a theme switch."""
+    scan_history_metadata_viewer.update_view(scan_history_msg.content)
+    copy_button = scan_history_metadata_viewer.layout().itemAtPosition(0, 2).widget()
+    light_colour = _icon_colour(copy_button.icon())
+    apply_theme("dark")
+    qtbot.wait(10)
+    expected = _icon_colour(scan_history_metadata_viewer._copy_icon())
+    assert expected != light_colour
+    assert _icon_colour(copy_button.icon()) == expected
+
+
+def test_scan_history_view_status_icons_follows_theme(
+    qtbot, scan_history_view, scan_history_msg, scan_history_msg_2
+):
+    """Existing rows get the new theme's accent colour for their exit status."""
+    scan_history_msg_2.exit_status = "aborted"
+    scan_history_view.update_history(scan_history_msg.model_dump())
+    scan_history_view.update_history(scan_history_msg_2.model_dump())
+    apply_theme("dark")
+    qtbot.wait(10)
+    colors = get_accent_colors()
+    expected = {"closed": colors.success.name(), "aborted": colors.emergency.name()}
+    for index, msg in enumerate(scan_history_view.scan_history):
+        item = scan_history_view.topLevelItem(index)
+        assert _icon_colour(item.icon(2)) == expected[msg.exit_status]

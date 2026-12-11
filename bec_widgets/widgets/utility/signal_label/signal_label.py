@@ -211,7 +211,7 @@ class SignalLabel(BECWidget, QWidget):
         self._layout.addWidget(self._display)
 
         self._select_button = QToolButton()
-        self._select_button.setIcon(material_icon(icon_name="settings", size=(20, 20)))
+        self._update_select_button_icon()
         self._show_select_button: bool = show_select_button
         self._layout.addWidget(self._select_button)
         self._display.setMinimumHeight(self._select_button.sizeHint().height())
@@ -225,6 +225,15 @@ class SignalLabel(BECWidget, QWidget):
         self._connected: bool = False
         self._data_subscription: QtDataSubscription | None = None
         self.connect_device()
+
+    def _update_select_button_icon(self):
+        """Set the settings icon in the current theme's text colour."""
+        self._select_button.setIcon(material_icon(icon_name="settings", size=(20, 20)))
+
+    @SafeSlot(str)
+    def apply_theme(self, theme: str):
+        """Recolour the settings icon for the new theme."""
+        self._update_select_button_icon()
 
     def _create_dialog(self):
         return ChoiceDialog(

@@ -6,10 +6,12 @@ import pytest
 from bec_lib.data_api import SourceData, SubscriptionUpdate
 from bec_lib.endpoints import MessageEndpoints
 from bec_lib.messages import DeviceMessage
+from bec_qthemes import material_icon
 from qtpy import QtCore
 from qtpy.QtWidgets import QDialogButtonBox, QLabel
 
 from bec_widgets.tests.client_mocks import mocked_client
+from bec_widgets.utils.colors import apply_theme
 from bec_widgets.widgets.control.device_input.signal_combobox.signal_combobox import (
     SignalComboBoxConfig,
 )
@@ -333,3 +335,25 @@ def test_handle_lists(signal_label: SignalLabel, qtbot):
     signal_label.max_list_display_len = 2
     signal_label.set_display_value([1, 2, 3, 4])
     assert signal_label._display.text() == "ARRAY DATA"
+
+
+def _icon_colour(icon) -> str | None:
+    """Return the colour of the first fully opaque pixel of an icon or pixmap."""
+    pixmap = icon.pixmap(20, 20) if hasattr(icon, "availableSizes") else icon
+    img = pixmap.toImage()
+    for y in range(img.height()):
+        for x in range(img.width()):
+            colour = img.pixelColor(x, y)
+            if colour.alpha() == 255:
+                return colour.name()
+    return None
+
+
+def test_select_button_icon_follows_theme(signal_label: SignalLabel):
+    light = _icon_colour(signal_label._select_button.icon())
+
+    apply_theme("dark")
+
+    dark = _icon_colour(signal_label._select_button.icon())
+    assert dark != light
+    assert dark == _icon_colour(material_icon(icon_name="settings", size=(20, 20)))
