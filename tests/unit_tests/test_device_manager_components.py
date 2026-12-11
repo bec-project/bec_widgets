@@ -430,6 +430,11 @@ class TestDeviceTable:
         assert device_table.table.selectionBehavior() == QtWidgets.QAbstractItemView.SelectRows
         assert hasattr(device_table, "client_callback_id")
 
+    def test_marks_the_missing_row_header_for_the_theme(self, device_table: DeviceTable):
+        """The theme keys the rounded header band on this property."""
+        assert not device_table.table.verticalHeader().isVisibleTo(device_table.table)
+        assert device_table.table.property("rowHeader") == "hidden"
+
     def test_device_table_client_device_update_callback(
         self, device_table: DeviceTable, mocked_client, qtbot
     ):
