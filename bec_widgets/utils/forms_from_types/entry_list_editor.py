@@ -14,6 +14,8 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
+from bec_widgets.utils.collapsible_group_box import CollapsibleGroupBox
+
 
 class _EntryRow(QWidget):
     """One editable row: an optional key field, a value field and a remove button."""
@@ -266,32 +268,32 @@ class EntryListEditor(QWidget):
         self.changed.emit()
 
 
-class ExtraFieldsSection(QWidget):
-    """Titled key/value editor for fields that are not part of the model.
+class ExtraFieldsSection(CollapsibleGroupBox):
+    """Titled, foldable key/value editor for fields that are not part of the model.
 
     Used by ``PydanticWidgetForm`` for models that accept extra fields
-    (``model_config = ConfigDict(extra="allow")``).
+    (``model_config = ConfigDict(extra="allow")``). It is a flat group box: the title row folds
+    the editor away, and it opens by itself when it gets entries or errors.
     """
 
-    def __init__(self, parent: QWidget | None = None, *, title: str, empty_text: str) -> None:
+    def __init__(
+        self, parent: QWidget | None = None, *, title: str, empty_text: str, collapsed: bool = False
+    ) -> None:
         """Create the section.
 
         Args:
             parent: Optional parent widget.
             title: Section heading.
             empty_text: Hint shown while there are no extra fields.
+            collapsed: Start folded down to the title row.
         """
-        super().__init__(parent)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 6, 0, 0)
+        super().__init__(title, parent)
+        self.setFlat(True)
+        layout = QVBoxLayout(self.body)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
-        self.title_label = QLabel(title, self)
-        font = self.title_label.font()
-        font.setBold(True)
-        self.title_label.setFont(font)
-        layout.addWidget(self.title_label)
         self.editor = EntryListEditor(
-            self,
+            self.body,
             key_value=True,
             key_placeholder="Key",
             value_placeholder="Value",
@@ -299,6 +301,8 @@ class ExtraFieldsSection(QWidget):
             empty_text=empty_text,
         )
         layout.addWidget(self.editor)
+        if collapsed:
+            self.set_collapsed(True, animate=False)
 
     def row_errors(self, reserved_keys: set[str]) -> dict[int, str]:
         """Return error messages of invalid rows, keyed by row index.
@@ -318,3 +322,5 @@ class ExtraFieldsSection(QWidget):
             reserved_keys: Keys that are taken by the form's own fields.
         """
         self.editor.show_row_errors(reserved_keys)
+        if self.editor.row_errors(reserved_keys):
+            self.set_collapsed(False, animate=False)
