@@ -202,7 +202,10 @@ class ROIPropertyTree(BECWidget, QWidget):
 
         # Expand/Collapse toggle
         self.expand_toggle = MaterialIconAction(
-            "unfold_more", "Expand/Collapse", checkable=True, parent=self  # icon when collapsed
+            "unfold_more",  # icon when collapsed
+            "Expand/Collapse",
+            checkable=True,
+            parent=self,
         )
         tb.components.add_safe("expand_toggle", self.expand_toggle)
 

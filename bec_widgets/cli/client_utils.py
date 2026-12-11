@@ -163,8 +163,7 @@ def _terminate_plot_process(process, logger, timeout: float = PROCESS_TERMINATIO
     except subprocess.TimeoutExpired:
         logger.warning(f"GUI process did not stop within {timeout}s; killing it.")
         logger.info(
-            f"GUI process force-kill details: {process_info}\n"
-            f"{_process_group_snapshot(process)}"
+            f"GUI process force-kill details: {process_info}\n{_process_group_snapshot(process)}"
         )
 
     try:

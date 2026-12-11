@@ -28,7 +28,8 @@ class ConfigChoiceDialog(QDialog):
         # Use QDialogButtonBox for native layout
         self.button_box = QDialogButtonBox(self)
         self.cancel_btn = self.button_box.addButton(
-            "Cancel", QDialogButtonBox.ButtonRole.ActionRole  # RejectRole will be next to Accept...
+            "Cancel",
+            QDialogButtonBox.ButtonRole.ActionRole,  # RejectRole will be next to Accept...
         )
         self.replace_btn = self.button_box.addButton(
             "Replace", QDialogButtonBox.ButtonRole.AcceptRole

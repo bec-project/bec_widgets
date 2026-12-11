@@ -158,5 +158,5 @@ def test_data_api_waveform_throughput(waveform_widget, monkeypatch):
         f"main-style per-message baseline: {baseline_time * 1000:.1f} ms"
     )
     assert dataapi_time <= baseline_time * 1.5, (
-        f"DataAPI rendering path too slow: {dataapi_time:.3f}s vs " f"baseline {baseline_time:.3f}s"
+        f"DataAPI rendering path too slow: {dataapi_time:.3f}s vs baseline {baseline_time:.3f}s"
     )

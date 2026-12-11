@@ -212,7 +212,6 @@ class CustomLogoutAction(MaterialIconAction):
 
 
 class AtlasConnectionInfo(QWidget):
-
     def __init__(self, parent=None):
         super().__init__(parent=parent)
         layout = QVBoxLayout(self)
@@ -243,7 +242,6 @@ class AtlasConnectionInfo(QWidget):
 
 
 class BECAtlasAdminView(BECWidget, QWidget):
-
     RPC = False
 
     authenticated = Signal(bool)

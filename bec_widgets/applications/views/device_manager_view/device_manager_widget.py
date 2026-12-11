@@ -19,7 +19,6 @@ logger = bec_logger.logger
 
 
 class DeviceManagerWidget(BECWidget, QtWidgets.QWidget):
-
     RPC = False
 
     def __init__(self, parent=None, client=None, **kwargs):

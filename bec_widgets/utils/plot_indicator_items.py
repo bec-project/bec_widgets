@@ -11,7 +11,6 @@ logger = bec_logger.logger
 
 
 class BECIndicatorItem(QObject):
-
     def __init__(self, plot_item: pg.PlotItem = None, parent=None):
         super().__init__(parent=parent)
         self.accent_colors = get_accent_colors()

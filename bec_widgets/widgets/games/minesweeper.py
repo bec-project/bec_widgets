@@ -140,7 +140,6 @@ class Pos(QWidget):
 
 
 class Minesweeper(BECWidget, QWidget):
-
     PLUGIN = True
     ICON_NAME = "videogame_asset"
     USER_ACCESS = []

@@ -407,7 +407,6 @@ class LayoutManagerWidget(QWidget):
         # First, collect all the shifts to perform
         shifts = []
         for widget, (row, col, rowspan, colspan) in self.widget_positions.items():
-
             if direction == "down":
                 new_row = row + 1
                 new_col = col

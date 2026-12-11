@@ -275,7 +275,7 @@ class IDEExplorer(BECWidget, QWidget):
             with open(file_path, "w", encoding="utf-8") as f:
                 f.write(f"""
 \"\"\"
-{filename} - Created at {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+{filename} - Created at {datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
 \"\"\"
 """)
 
@@ -326,7 +326,7 @@ class IDEExplorer(BECWidget, QWidget):
             # Create the file with a macro function template
             with open(file_path, "w", encoding="utf-8") as f:
                 f.write(f'''"""
-{function_name} macro - Created at {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+{function_name} macro - Created at {datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
 """
 
 
@@ -422,8 +422,7 @@ def {function_name}():
             f"Delete folder '{item_name}'?\nThis removes all macro files inside that folder."
             if is_directory
             else (
-                f"Delete macro file '{item_name}'?\n"
-                "This removes all macros defined in that file."
+                f"Delete macro file '{item_name}'?\nThis removes all macros defined in that file."
             )
         )
         response = QMessageBox.question(

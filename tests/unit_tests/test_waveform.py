@@ -1529,8 +1529,10 @@ def _publish_alignment_readback(qtbot, wf, value):
             messages.DeviceMessage(signals={"samx": {"value": value, "timestamp": 1.0}}),
         )
         qtbot.waitUntil(
-            lambda: wf._alignment_controller.marker_line is not None
-            and np.isclose(wf._alignment_controller.marker_line.value(), value)
+            lambda: (
+                wf._alignment_controller.marker_line is not None
+                and np.isclose(wf._alignment_controller.marker_line.value(), value)
+            )
         )
 
 

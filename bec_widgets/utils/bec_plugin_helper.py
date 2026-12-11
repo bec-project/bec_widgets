@@ -37,9 +37,9 @@ def _loaded_submodules_from_specs(
     for submodule in (
         importlib_util.module_from_spec(spec) for spec in submodule_specs if spec is not None
     ):
-        assert isinstance(
-            submodule.__loader__, SourceFileLoader
-        ), "Module found from FileFinder should have SourceFileLoader!"
+        assert isinstance(submodule.__loader__, SourceFileLoader), (
+            "Module found from FileFinder should have SourceFileLoader!"
+        )
         try:
             submodule.__loader__.exec_module(submodule)
         except Exception as e:
@@ -72,10 +72,12 @@ def _get_widgets_from_module(module: ModuleType) -> BECClassContainer:
 
     classes = inspect.getmembers(
         module,
-        predicate=lambda item: inspect.isclass(item)
-        and issubclass(item, BECWidget)
-        and item is not BECWidget
-        and not item.__module__.startswith("bec_widgets"),
+        predicate=lambda item: (
+            inspect.isclass(item)
+            and issubclass(item, BECWidget)
+            and item is not BECWidget
+            and not item.__module__.startswith("bec_widgets")
+        ),
     )
     return BECClassContainer(
         BECClassInfo(name=k, module=module.__name__, file=module.__loader__.get_filename(), obj=v)

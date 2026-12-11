@@ -1,13 +1,11 @@
 from enum import IntFlag
 
 try:
-
     from enum import KEEP
 
     class IFBase(IntFlag, boundary=KEEP): ...
 
 except ImportError:
-
     IFBase = IntFlag
 
 

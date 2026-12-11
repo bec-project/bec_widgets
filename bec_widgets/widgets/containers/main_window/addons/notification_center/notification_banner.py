@@ -672,8 +672,8 @@ class NotificationCentre(QScrollArea):
         """Return a stylesheet string for the clear‑all button."""
         return f"""
             QPushButton {{
-                background: {palette['base']};
-                color: {palette['title']};
+                background: {palette["base"]};
+                color: {palette["title"]};
                 padding: 6px 0;
                 border-radius: 4px;
                 font-weight: 600;

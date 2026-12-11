@@ -142,9 +142,9 @@ class BECConnector:
         # This initializes the QObject or any qt related class BECConnector has to be used from this line down with QObject, otherwise hierarchy logic will not work
         super().__init__(parent=parent, **kwargs)
 
-        assert isinstance(
-            self, QObject
-        ), "BECConnector must be used with a QObject or any qt related class."
+        assert isinstance(self, QObject), (
+            "BECConnector must be used with a QObject or any qt related class."
+        )
 
         # flag to check if the object was destroyed and its cleanup was called
         self._destroyed = False

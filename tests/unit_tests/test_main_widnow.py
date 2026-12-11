@@ -383,8 +383,10 @@ def test_status_bar_holds_several_pills_each_with_its_own_fill(bec_main_window, 
     bec_main_window.show()
     qtbot.waitExposed(bec_main_window)
     qtbot.waitUntil(
-        lambda: holder.width() == holder.sizeHint().width()
-        and scan_holder.width() == scan_holder.sizeHint().width(),
+        lambda: (
+            holder.width() == holder.sizeHint().width()
+            and scan_holder.width() == scan_holder.sizeHint().width()
+        ),
         timeout=2000,
     )
     width = holder.width()

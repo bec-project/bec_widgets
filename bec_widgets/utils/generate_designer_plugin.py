@@ -51,7 +51,6 @@ class DesignerPluginGenerator:
         self.widget = widget
         self.info = DesignerPluginInfo(widget)
         if widget.__name__ in EXCLUDED_PLUGINS:
-
             self._excluded = True
             return
 

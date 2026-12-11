@@ -90,7 +90,6 @@ class FakeDevice(BECDevice):
 
 
 class FakePositioner(BECPositioner):
-
     def __init__(
         self,
         name,

@@ -211,10 +211,8 @@ class CollapsibleSection(QWidget):
     def _header_mouse_move_event(self, event):
         """Handle mouse move to start drag operation"""
         if event.buttons() & Qt.MouseButton.LeftButton and self.drag_start_position is not None:
-
             # Check if we've moved far enough to start a drag
             if (event.pos() - self.drag_start_position).manhattanLength() >= 10:
-
                 self._start_drag()
         QPushButton.mouseMoveEvent(self.header_button, event)
 

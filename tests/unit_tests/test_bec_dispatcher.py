@@ -368,9 +368,9 @@ def test_dispatcher_disconnect_topic_list_spans_wrappers(
 
         bec_dispatcher.disconnect_slot(cb1, ["topic1", "topic2"])
         assert len(bec_dispatcher.client.connector._managed_connection._topics_cb) == 0
-        assert not any(
-            s.cb == cb1 for s in bec_dispatcher._registered_slots.values()
-        ), "all wrappers of the slot must be dropped"
+        assert not any(s.cb == cb1 for s in bec_dispatcher._registered_slots.values()), (
+            "all wrappers of the slot must be dropped"
+        )
     finally:
         send_msg_event.set()
     qtbot.wait(10)

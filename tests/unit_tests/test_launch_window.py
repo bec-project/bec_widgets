@@ -180,7 +180,6 @@ def test_gui_server_turns_off_the_lights(bec_launch_window, qtbot, connection_na
             bec_launch_window.app, "setQuitOnLastWindowClosed"
         ) as mock_set_quit_on_last_window_closed,
     ):
-
         bec_launch_window._turn_off_the_lights(connections)
         if hide:
             mock_hide.assert_called_once()

@@ -588,7 +588,6 @@ class ExampleWidget(QWidget):  # pragma: no cover
 
 
 if __name__ == "__main__":  # pragma: no cover
-
     app = QApplication(sys.argv)
     tabs = QTabWidget()
     tabs.setWindowTitle("Error Popups & SafeProperty Examples")

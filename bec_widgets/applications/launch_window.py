@@ -550,7 +550,6 @@ class LaunchWindow(BECMainWindow):
             auto_update_cls = self.available_auto_updates[auto_update]
             window = auto_update_cls()
         else:
-
             auto_update = "auto_updates"
             window = AutoUpdates()
 

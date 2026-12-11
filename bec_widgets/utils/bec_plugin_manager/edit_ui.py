@@ -18,6 +18,7 @@ from watchdog.observers import Observer
 
 from bec_widgets.utils.bec_designer import open_designer
 from bec_widgets.utils.bec_plugin_helper import get_all_plugin_widgets
+from bec_widgets.utils.code_format import format_python
 from bec_widgets.utils.plugin_utils import get_custom_classes
 
 logger = bec_logger.logger
@@ -61,24 +62,13 @@ class RecompileHandler(FileSystemEventHandler):
         logger.success("updating imports...")
         self._update_imports()
         logger.success("formatting...")
-        code = subprocess.call(
-            ["black", "--line-length=100", "--skip-magic-trailing-comma", self.out_file]
-        )
-        if code != 0:
-            logger.error(f"Error while running black on {self.out_file}, code: {code}")
-            return
-        code = subprocess.call(
-            [
-                "isort",
-                "--line-length=100",
-                "--profile=black",
-                "--multi-line=3",
-                "--trailing-comma",
-                self.out_file,
-            ]
-        )
-        if code != 0:
-            logger.error(f"Error while running isort on {self.out_file}, code: {code}")
+        out_file = Path(self.out_file)
+        try:
+            out_file.write_text(
+                format_python(out_file.read_text(encoding="utf-8"), out_file.name), encoding="utf-8"
+            )
+        except RuntimeError as exc:
+            logger.error(f"Error while formatting {self.out_file}: {exc}")
             return
         logger.success("done!")
 

@@ -12,13 +12,12 @@ jobs:
         with:
           python-version: '3.13' 
 
-      - name: Run black and isort
+      - name: Run ruff
         run: |
           pip install uv
-          uv pip install --system black isort
           uv pip install --system -e .[dev]
-          black --check --diff --color .
-          isort --check --diff ./
+          ruff format --check --diff .
+          ruff check --diff .
       
       - name: Check for disallowed imports from PySide
         run: '! grep -re "from PySide6\." bec_widgets/ tests/ | grep  -v -e "PySide6.QtDesigner" -e "PySide6.scripts"'

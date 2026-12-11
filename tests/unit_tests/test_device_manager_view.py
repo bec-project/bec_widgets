@@ -82,8 +82,7 @@ class TestDeviceManagerViewDialogs:
         assert config_choice_dialog.parent() == mock_dm_view
 
         # Test dialog components
-        with (mock.patch.object(config_choice_dialog, "done") as mock_done,):
-
+        with mock.patch.object(config_choice_dialog, "done") as mock_done:
             # Replace
             qtbot.mouseClick(config_choice_dialog.replace_btn, QtCore.Qt.LeftButton)
             mock_done.assert_called_once_with(config_choice_dialog.Result.REPLACE)
@@ -254,7 +253,6 @@ class TestDeviceManagerViewDialogs:
             mock.patch.object(dialog, "_create_validation_dialog") as mock_create_dialog,
             mock.patch.object(dialog, "_create_and_run_ophyd_validation") as mock_create_validation,
         ):
-
             # Set the validation results, assume that test was running
             dialog.config_validation_result = (
                 dialog._device_config_template.get_config_fields(),

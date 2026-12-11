@@ -3,9 +3,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pyqtgraph as pg
-from pyqtgraph import TextItem
+from pyqtgraph import TextItem, mkPen
 from pyqtgraph import functions as fn
-from pyqtgraph import mkPen
 from qtpy import QtCore
 from qtpy.QtCore import QObject, Signal
 

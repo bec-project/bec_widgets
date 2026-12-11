@@ -42,7 +42,6 @@ class ImageItemConfig(ConnectionConfig):  # TODO review config
 
 
 class ImageItem(BECConnector, pg.ImageItem):
-
     RPC = True
     USER_ACCESS = [
         "color_map",

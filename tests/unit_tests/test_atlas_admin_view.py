@@ -146,7 +146,6 @@ def experiment_info_list(experiment_info_message: ExperimentInfoMessage) -> list
 
 
 class TestBECAtlasHTTPService:
-
     @pytest.fixture
     def deployment_info(
         self, experiment_info_message: ExperimentInfoMessage
@@ -257,13 +256,12 @@ class TestBECAtlasHTTPService:
         """Test that handling a login response correctly decodes the token and starts the auth timer."""
         exp = time.time() + 300
         token = jwt.encode({"email": "alice@example.org", "exp": exp}, "x" * 32, algorithm="HS256")
-        payload = ("{" f'"access_token": "{token}"' "}").encode()
+        payload = (f'{{"access_token": "{token}"}}').encode()
         reply = _FakeReply(
             request_url="http://localhost:8000/user/login", status=200, payload=payload
         )
 
         with mock.patch.object(http_service, "get_user_info") as mock_get_user_info:
-
             with qtbot.waitSignal(http_service.authentication_expires, timeout=1000) as blocker:
                 http_service._handle_response(reply)
 
@@ -400,7 +398,6 @@ class TestBECAtlasHTTPService:
 
 
 class TestBECAtlasExperimentSelection:
-
     def test_format_name(self, experiment_info_message: ExperimentInfoMessage):
         """Test utils format name"""
         assert format_name(experiment_info_message) == "John Doe"
@@ -569,7 +566,6 @@ class TestBECAtlasExperimentSelection:
 
 
 class TestBECAtlasAdminView:
-
     @pytest.fixture
     def admin_view(self, qtbot):
         """Fixture to create a BECAtlasAdminView instance."""

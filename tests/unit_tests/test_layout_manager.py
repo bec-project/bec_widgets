@@ -9,7 +9,6 @@ from bec_widgets.widgets.containers.layout_manager.layout_manager import LayoutM
 
 
 class MockWidgetHandler:
-
     def create_widget(self, widget_type: str) -> QWidget | None:
         if widget_type == "ButtonWidget":
             return QPushButton()
@@ -396,12 +395,15 @@ def test_shift_all_widgets_up_at_top_row(layout_manager):
             "right",
             [
                 # Additional assertions for the left test case
-                lambda btn1_pos, btn1_new_pos, btn2_pos, btn2_new_pos, btn3_pos: btn1_new_pos[1]
-                > btn1_pos[1],  # column shifted right
-                lambda btn1_pos, btn1_new_pos, btn2_pos, btn2_new_pos, btn3_pos: btn2_new_pos[1]
-                > btn2_pos[1],  # column shifted right
-                lambda btn1_pos, btn1_new_pos, btn2_pos, btn2_new_pos, btn3_pos: btn3_pos[1]
-                < btn2_new_pos[1],  # btn3 is to the left of btn2
+                lambda btn1_pos, btn1_new_pos, btn2_pos, btn2_new_pos, btn3_pos: (
+                    btn1_new_pos[1] > btn1_pos[1]
+                ),  # column shifted right
+                lambda btn1_pos, btn1_new_pos, btn2_pos, btn2_new_pos, btn3_pos: (
+                    btn2_new_pos[1] > btn2_pos[1]
+                ),  # column shifted right
+                lambda btn1_pos, btn1_new_pos, btn2_pos, btn2_new_pos, btn3_pos: (
+                    btn3_pos[1] < btn2_new_pos[1]
+                ),  # btn3 is to the left of btn2
             ],
         ),
         (
@@ -410,8 +412,9 @@ def test_shift_all_widgets_up_at_top_row(layout_manager):
             "right",
             [
                 # Additional assertions for the right test case
-                lambda btn1_pos, btn1_new_pos, btn2_pos, btn2_new_pos, btn3_pos: btn3_pos[1]
-                > btn2_new_pos[1]  # btn3 is to the right of btn2
+                lambda btn1_pos, btn1_new_pos, btn2_pos, btn2_new_pos, btn3_pos: (
+                    btn3_pos[1] > btn2_new_pos[1]
+                )  # btn3 is to the right of btn2
             ],
         ),
     ],
