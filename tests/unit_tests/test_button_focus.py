@@ -5,7 +5,15 @@ from unittest import mock
 
 from qtpy.QtCore import QEvent, Qt
 from qtpy.QtGui import QFocusEvent, QKeyEvent
-from qtpy.QtWidgets import QLineEdit, QPushButton, QStyle, QStyleFactory, QToolButton
+from qtpy.QtWidgets import (
+    QLineEdit,
+    QPushButton,
+    QSplitter,
+    QStyle,
+    QStyleFactory,
+    QToolButton,
+    QWidget,
+)
 
 from bec_widgets.utils.button_focus import ButtonFocusStyle, disable_button_keyboard_focus
 
@@ -183,6 +191,20 @@ def test_polish_filters_activation_keys_on_buttons_only(qtbot):
     style.unpolish(pushed)
     qtbot.keyClick(pushed, Qt.Key.Key_Space)
     assert clicks == [True]  # and removed again
+
+
+def test_polish_lets_splitter_handles_hover(qtbot):
+    style = ButtonFocusStyle("windows")  # like macOS, it gives splitter handles no hover
+    splitter = QSplitter()
+    qtbot.addWidget(splitter)
+    for _ in range(2):
+        splitter.addWidget(QWidget())
+    handle = splitter.handle(1)
+    handle.setAttribute(Qt.WidgetAttribute.WA_Hover, False)
+
+    style.polish(handle)
+
+    assert handle.testAttribute(Qt.WidgetAttribute.WA_Hover)
 
 
 def test_disable_wraps_the_platform_style_once():
