@@ -43,7 +43,9 @@ class ToggleSwitch(QWidget):
 
         self._active_track_color = self._theme_color(colors, "PRIMARY", QColor(33, 150, 243))
         self._active_thumb_color = self._theme_color(colors, "ON_PRIMARY", QColor(255, 255, 255))
-        self._inactive_track_color = self._theme_color(colors, "SEPARATOR", QColor(200, 200, 200))
+        self._inactive_track_color = self._theme_color(
+            colors, "SWITCH_OFF_BG", QColor(127, 129, 130)
+        )
         self._inactive_thumb_color = self._theme_color(colors, "ON_PRIMARY", QColor(255, 255, 255))
         self._disabled_track_color = self._theme_color(colors, "DISABLED_BG", QColor(220, 220, 220))
         self._disabled_thumb_color = self._theme_color(colors, "DISABLED_FG", QColor(150, 150, 150))
