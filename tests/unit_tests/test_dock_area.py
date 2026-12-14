@@ -262,6 +262,52 @@ def profile_helper(widget: BECDockArea) -> _NamespaceProfiles:
 class TestBasicDockArea:
     """Focused coverage for the lightweight DockAreaWidget base."""
 
+    def test_narrow_areas_keep_docks_inside_the_card_frame(self, qtbot, basic_dock_area):
+        app = QApplication.instance()
+        sheet = app.styleSheet()
+        app.setStyleSheet(
+            f"{sheet}\nads--CDockAreaWidget {{ border: 1px solid red; padding: 0px 7px 9px 7px; }}"
+        )
+        try:
+            for name, where in (("one", "left"), ("two", "right"), ("three", "bottom")):
+                content = QWidget()
+                content.setMinimumSize(220, 160)
+                basic_dock_area.new(content, object_name=name, where=where)
+            basic_dock_area.show()
+            qtbot.waitExposed(basic_dock_area)
+            basic_dock_area.resize(basic_dock_area.minimumSizeHint())
+            qtbot.wait(50)
+
+            for dock in basic_dock_area.dock_list():
+                area = dock.dockAreaWidget()
+                assert area.contentsRect().contains(dock.geometry())
+                assert dock.widget().width() >= 220
+        finally:
+            app.setStyleSheet(sheet)
+
+    def test_an_area_created_by_undocking_keeps_room_for_its_frame(self, qtbot, basic_dock_area):
+        app = QApplication.instance()
+        sheet = app.styleSheet()
+        app.setStyleSheet(
+            f"{sheet}\nads--CDockAreaWidget {{ border: 1px solid red; padding: 0px 7px 9px 7px; }}"
+        )
+        try:
+            contents = {name: QWidget(objectName=name) for name in ("one", "two")}
+            contents["one"].setMinimumSize(220, 160)
+            dock = basic_dock_area.new(contents["one"], return_dock=True)
+            basic_dock_area.new(contents["two"], tab_with=dock)
+            basic_dock_area.show()
+            qtbot.waitExposed(basic_dock_area)
+
+            dock.setFloating()
+
+            area = dock.dockAreaWidget()
+            frame = area.size() - area.contentsRect().size()
+            assert frame.width() > 0
+            assert area.minimumWidth() >= dock.minimumWidth() + frame.width()
+        finally:
+            app.setStyleSheet(sheet)
+
     def test_new_widget_instance_registers_in_maps(self, basic_dock_area):
         panel_non_bec = QWidget(parent=basic_dock_area)
         panel_non_bec.setObjectName("panel_non_bec")
