@@ -9,7 +9,14 @@ from bec_lib import bec_logger
 from bec_material_icons import material_icon
 from qtpy.QtCore import QByteArray, QEvent, QObject, QSettings, QSize, Qt, QTimer
 from qtpy.QtGui import QIcon
-from qtpy.QtWidgets import QApplication, QDialog, QVBoxLayout, QWidget
+from qtpy.QtWidgets import (
+    QAbstractScrollArea,
+    QApplication,
+    QDialog,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
 from shiboken6 import isValid
 
 import bec_widgets.widgets.containers.qt_ads as QtAds
@@ -328,7 +335,37 @@ class DockAreaWidget(BECWidget, QWidget):
         self.dock_manager.stateRestored.connect(self._normalize_all_dock_parents)
         self.dock_manager.restoringState.connect(self._normalize_all_dock_parents)
         self.dock_manager.focusedDockWidgetChanged.connect(self._normalize_all_dock_parents)
+        self.dock_manager.dockWidgetAdded.connect(self._include_frame_in_area_minimum)
+        self.dock_manager.stateRestored.connect(self._include_frame_in_area_minimum)
+        self.dock_manager.dockAreasAdded.connect(self._include_frame_in_area_minimum)
+        self.dock_manager.floatingWidgetCreated.connect(self._track_floating_areas)
         self._normalize_all_dock_parents()
+
+    def _track_floating_areas(self, floating: QtAds.CFloatingDockContainer) -> None:
+        floating.dockContainer().dockAreasAdded.connect(self._include_frame_in_area_minimum)
+
+    def _include_frame_in_area_minimum(self, *_args) -> None:
+        """
+        Keep every dock area large enough for its docks, its title bar and its own frame.
+
+        The minimum size Qt ADS reports for an area leaves out the border and padding the
+        stylesheet gives it, and the title bar while the area is hidden. In a narrow area the docks
+        would be painted over the border of their card.
+        """
+        areas = {dock.dockAreaWidget() for dock in self.dock_manager.dockWidgetsMap().values()}
+        for area in areas:
+            if area is None or not isValid(area):
+                continue
+            title_bar = area.titleBar()
+            area.ensurePolished()
+            title_bar.ensurePolished()
+            docks = QSize(0, 0)
+            for dock in area.dockWidgets():
+                docks = docks.expandedTo(dock.minimumSize())
+            if not title_bar.isHidden():
+                title = title_bar.minimumSizeHint().expandedTo(title_bar.minimumSize())
+                docks = QSize(max(docks.width(), title.width()), docks.height() + title.height())
+            area.setMinimumSize(docks + area.size() - area.contentsRect().size())
 
     def _iter_all_dock_areas(self) -> list[CDockAreaWidget]:
         """Return all dock areas from all known dock containers."""
@@ -350,9 +387,13 @@ class DockAreaWidget(BECWidget, QWidget):
                 area.viewToggled.connect(
                     self._normalize_all_dock_parents, Qt.ConnectionType.UniqueConnection
                 )
+                area.currentChanged.connect(
+                    self._include_frame_in_area_minimum, Qt.ConnectionType.UniqueConnection
+                )
             except TypeError:
                 area.currentChanged.connect(self._normalize_all_dock_parents)
                 area.viewToggled.connect(self._normalize_all_dock_parents)
+                area.currentChanged.connect(self._include_frame_in_area_minimum)
 
     def _normalize_all_dock_parents(self, *_args) -> None:
         """
@@ -417,8 +458,16 @@ class DockAreaWidget(BECWidget, QWidget):
         dock.setWidget(widget)
         widget_min_size = widget.minimumSize()
         widget_min_hint = widget.minimumSizeHint()
+        # Qt ADS wraps the widget in a scroll area: keep room for its vertical scroll bar, which
+        # would otherwise cover the widget and bring up a horizontal one as well
+        scroll_bar_width = 0
+        if not isinstance(widget, QAbstractScrollArea):
+            scroll_area = dock.findChild(
+                QScrollArea, options=Qt.FindChildOption.FindDirectChildrenOnly
+            )
+            scroll_bar_width = scroll_area.verticalScrollBar().sizeHint().width()
         dock_min_size = QSize(
-            max(widget_min_size.width(), widget_min_hint.width()),
+            max(widget_min_size.width(), widget_min_hint.width()) + scroll_bar_width,
             max(widget_min_size.height(), widget_min_hint.height()),
         )
         dock.setMinimumSize(dock_min_size)
