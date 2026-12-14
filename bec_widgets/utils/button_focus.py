@@ -14,12 +14,15 @@ changes that for every button of the application:
   focused button). Buttons that take no focus at all (e.g. the clear button of a line edit or a
   spin box's settings button) keep it that way. Fields, spin boxes and combo boxes keep their
   focus and keys; arrow keys still move the check within a focused radio group.
+
+It also lets splitter handles react to the mouse: the macOS style, unlike Fusion, never turns on
+hover for them, so the ``::handle:hover`` rules of the theme had no effect there.
 """
 
 from __future__ import annotations
 
 from qtpy.QtCore import QEvent, Qt
-from qtpy.QtWidgets import QAbstractButton, QApplication, QProxyStyle, QStyle
+from qtpy.QtWidgets import QAbstractButton, QApplication, QProxyStyle, QSplitterHandle, QStyle
 
 ACTIVATION_KEYS = frozenset(
     (Qt.Key.Key_Space, Qt.Key.Key_Select, Qt.Key.Key_Return, Qt.Key.Key_Enter)
@@ -42,7 +45,10 @@ class ButtonFocusStyle(QProxyStyle):
         """
         Give every button click focus (also those that set a policy themselves, e.g. QToolButton
         sets TabFocus) and filter its activation keys. A button that takes no focus keeps that.
+        Splitter handles get hover events on every platform.
         """
+        if isinstance(widget, QSplitterHandle):
+            widget.setAttribute(Qt.WidgetAttribute.WA_Hover)
         if isinstance(widget, QAbstractButton):
             if widget.focusPolicy() != Qt.FocusPolicy.NoFocus:
                 widget.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
