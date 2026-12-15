@@ -6,6 +6,7 @@ when the model changes, instead of being rebuilt.
 
 from __future__ import annotations
 
+from bec_qthemes import DPR_EVENTS, crisp_icon, crisp_pixmap, css, theme_colors
 from qtpy.QtCore import QSize, Qt, QTimer, Signal
 from qtpy.QtGui import QColor, QPainter, QPixmap, QTransform
 from qtpy.QtWidgets import (
@@ -22,7 +23,6 @@ from qtpy.QtWidgets import (
 )
 
 from bec_widgets.utils.colors import get_theme_name
-from bec_widgets.utils.theme_utils import DPR_EVENTS, crisp_icon, crisp_pixmap, css, theme_colors
 from bec_widgets.widgets.progress.stage_bar import Tone
 from bec_widgets.widgets.services.bec_status_box.status_model import (
     SEVERITY_TONE,

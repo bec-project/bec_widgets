@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import louie
 from bec_lib.logger import bec_logger
-from bec_qthemes import material_icon
+from bec_qthemes import theme_icon
 from louie import saferef
 from qtpy.QtCore import QEvent, QObject, QRect, Qt, Signal
 from qtpy.QtGui import QAction, QColor, QKeySequence, QPainter, QPen, QShortcut
@@ -81,7 +81,7 @@ class TutorialOverlay(QWidget):
 
         # Close button on the left with material icon
         self.close_btn = QPushButton()
-        self.close_btn.setIcon(material_icon("close"))
+        self.close_btn.setIcon(theme_icon("close"))
         self.close_btn.setToolTip("Close")
         self.close_btn.setMaximumSize(32, 32)
 
@@ -103,12 +103,12 @@ class TutorialOverlay(QWidget):
 
         # Back button with material icon
         self.back_btn = QPushButton("Back")
-        self.back_btn.setIcon(material_icon("arrow_back"))
+        self.back_btn.setIcon(theme_icon("arrow_back"))
         self.back_btn.setToolTip("Press Backspace to go back")
 
         # Next button with material icon
         self.next_btn = QPushButton("Next")
-        self.next_btn.setIcon(material_icon("arrow_forward"))
+        self.next_btn.setIcon(theme_icon("arrow_forward"))
         self.next_btn.setToolTip("Press Enter to continue")
 
         btn_layout.addStretch()
@@ -514,11 +514,11 @@ class GuidedTour(QObject):
         is_last_step = self._current_index >= len(self._tour_steps) - 1
         if is_last_step:
             self.overlay.next_btn.setText("Finish")
-            self.overlay.next_btn.setIcon(material_icon("check"))
+            self.overlay.next_btn.setIcon(theme_icon("check"))
             self.overlay.next_btn.setEnabled(True)
         else:
             self.overlay.next_btn.setText("Next")
-            self.overlay.next_btn.setIcon(material_icon("arrow_forward"))
+            self.overlay.next_btn.setIcon(theme_icon("arrow_forward"))
             self.overlay.next_btn.setEnabled(True)
 
         self.step_changed.emit(self._current_index + 1, len(self._tour_steps))

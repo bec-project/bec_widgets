@@ -245,6 +245,9 @@ class PlotBase(BECWidget, QWidget):
     def apply_theme(self, theme: str):
         if hasattr(self, "info_label"):
             self.info_label.set_theme(theme)
+        for indicator in (getattr(self, "tick_item", None), getattr(self, "arrow_item", None)):
+            if indicator is not None:
+                indicator.refresh_theme_colors()
 
     def _init_ui(self):
         self.layout.addWidget(self.layout_manager)

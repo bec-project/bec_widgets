@@ -4,6 +4,7 @@ import math
 from enum import StrEnum
 from typing import Callable
 
+from bec_qthemes import crisp_icon, css, theme_colors
 from qtpy.QtCore import QEvent, QSize, Qt, QTimer
 from qtpy.QtGui import QAction, QColor, QFont, QFontInfo, QFontMetricsF, QIcon, QPainter, QPen
 from qtpy.QtWidgets import (
@@ -18,7 +19,6 @@ from qtpy.QtWidgets import (
 
 from bec_widgets.utils.bec_widget import BECWidget
 from bec_widgets.utils.error_popups import SafeProperty, SafeSlot
-from bec_widgets.utils.theme_utils import crisp_icon, css, theme_colors
 
 
 class StopAction(StrEnum):

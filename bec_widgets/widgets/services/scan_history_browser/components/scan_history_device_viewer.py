@@ -6,11 +6,10 @@ from typing import TYPE_CHECKING
 
 from bec_lib.logger import bec_logger
 from bec_lib.messages import ScanHistoryMessage
-from bec_qthemes import material_icon
+from bec_qthemes import theme_icon
 from qtpy import QtCore, QtWidgets
 
 from bec_widgets.utils.bec_widget import BECWidget, ConnectionConfig
-from bec_widgets.utils.colors import get_accent_colors
 from bec_widgets.utils.error_popups import SafeSlot
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -107,11 +106,8 @@ class ScanHistoryDeviceViewer(BECWidget, QtWidgets.QWidget):
         # Init widgets
         self.device_combo = QtWidgets.QComboBox(parent=self)
         self.signal_combo = QtWidgets.QComboBox(parent=self)
-        colors = get_accent_colors()
         self.request_plotting_button = QtWidgets.QPushButton(
-            material_icon("play_arrow", size=(24, 24), color=colors.success),
-            "Request Plotting",
-            self,
+            theme_icon("play_arrow", "ACCENT_SUCCESS"), "Request Plotting", self
         )
         self.signal_model = SignalModel(parent=self.signal_combo)
         self.signal_combo.setModel(self.signal_model)

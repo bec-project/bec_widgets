@@ -4,7 +4,7 @@ import json
 from typing import TYPE_CHECKING
 
 from bec_lib.logger import bec_logger
-from bec_qthemes._icon.material_icons import material_icon
+from bec_qthemes import theme_icon
 from qtpy.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -124,7 +124,6 @@ class CompositeModelDialog(QDialog):
 
 
 class CurveRow(QTreeWidgetItem):
-    DELETE_BUTTON_COLOR = "#CC181E"
     """A unified row that can represent either a device or a DAP curve.
 
     Columns:
@@ -195,28 +194,14 @@ class CurveRow(QTreeWidgetItem):
 
         # Delete button
         self.delete_button = QToolButton()
-        delete_icon = material_icon(
-            "delete",
-            size=(20, 20),
-            convert_to_pixmap=False,
-            filled=False,
-            color=self.DELETE_BUTTON_COLOR,
-        )
-        self.delete_button.setIcon(delete_icon)
+        self.delete_button.setIcon(theme_icon("delete", "ACCENT_EMERGENCY"))
         self.delete_button.clicked.connect(lambda: self.remove_self())
         actions_layout.addWidget(self.delete_button)
 
         # If device row, add "Add DAP" button
         if self.source in ("device", "history"):
             self.add_dap_button = QToolButton()
-            analysis_icon = material_icon(
-                "monitoring",
-                size=(20, 20),
-                convert_to_pixmap=False,
-                filled=False,
-                color=self.app.theme.colors["FG"].toTuple(),
-            )
-            self.add_dap_button.setIcon(analysis_icon)
+            self.add_dap_button.setIcon(theme_icon("monitoring"))
             self.add_dap_button.setToolTip("Add DAP")
             self.add_dap_button.clicked.connect(lambda: self.add_dap_row())
             actions_layout.addWidget(self.add_dap_button)

@@ -2,8 +2,10 @@ from unittest import mock
 
 import numpy as np
 import pytest
+from qtpy.QtWidgets import QApplication
 
 from bec_widgets.tests.client_mocks import mocked_client
+from bec_widgets.utils.colors import apply_theme
 from bec_widgets.widgets.dap.lmfit_dialog.lmfit_dialog import LMFitDialog
 
 from .conftest import create_widget
@@ -215,6 +217,16 @@ def test_update_summary_tree(lmfit_dialog, lmfit_message):
     assert lmfit_dialog.ui.param_tree.topLevelItemCount() == 4
     assert lmfit_dialog.ui.param_tree.topLevelItem(0).text(0) == "amplitude"
     assert lmfit_dialog.ui.param_tree.topLevelItem(0).text(1) == "1.582"
+
+
+def test_move_button_colour_follows_theme(lmfit_dialog, lmfit_message):
+    lmfit_dialog.active_action_list = ["center"]
+    lmfit_dialog.update_summary_tree(data=lmfit_message, metadata={"curve_id": "test_curve_id"})
+    button = lmfit_dialog.action_buttons["center"]
+    for theme in ("light", "dark"):
+        apply_theme(theme)
+        shown = button.grab().toImage().pixelColor(6, 6).name()
+        assert shown == QApplication.instance().theme.color("SUCCESS_BG").name()
 
 
 def test_compact_ui_hides_curve_selection_and_keeps_action_column(

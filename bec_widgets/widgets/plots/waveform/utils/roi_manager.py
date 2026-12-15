@@ -1,5 +1,6 @@
 import pyqtgraph as pg
 from qtpy.QtCore import QObject, Signal, Slot
+from qtpy.QtGui import QColor
 
 from bec_widgets.utils.colors import get_accent_colors
 from bec_widgets.utils.linear_region_selector import LinearRegionWrapper
@@ -19,7 +20,6 @@ class WaveformROIManager(QObject):
         self._plot_item = plot_item
         self._roi_wrapper: LinearRegionWrapper | None = None
         self._roi_region: tuple[float, float] | None = None
-        self._accent_colors = get_accent_colors()
 
     @property
     def roi_region(self) -> tuple[float, float] | None:
@@ -45,14 +45,25 @@ class WaveformROIManager(QObject):
             self.toggle_roi(True)
         self.roi_region = region
 
+    @staticmethod
+    def _roi_colors() -> tuple[QColor, QColor]:
+        """Return the fill and hover colours of the ROI, read from the current theme."""
+        color = get_accent_colors().default
+        color.setAlpha(int(0.2 * 255))
+        hover_color = get_accent_colors().default
+        hover_color.setAlpha(int(0.35 * 255))
+        return color, hover_color
+
+    def refresh_theme_colors(self):
+        """Recolour an existing ROI region with the accent colour of the current theme."""
+        if self._roi_wrapper is not None:
+            self._roi_wrapper.change_roi_color(self._roi_colors())
+
     def _enable_roi(self):
         if self._roi_wrapper is not None:
             # Already enabled
             return
-        color = self._accent_colors.default
-        color.setAlpha(int(0.2 * 255))
-        hover_color = self._accent_colors.default
-        hover_color.setAlpha(int(0.35 * 255))
+        color, hover_color = self._roi_colors()
 
         self._roi_wrapper = LinearRegionWrapper(
             self._plot_item, color=color, hover_color=hover_color, parent=self

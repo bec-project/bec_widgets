@@ -91,10 +91,9 @@ def test_stop_button_action_handler_can_take_over(stop_button):
 
 
 def test_rest_is_a_light_red_and_hover_fills_with_red(stop_button):
+    from bec_qthemes import css, theme_colors
     from qtpy.QtCore import QEvent
     from qtpy.QtWidgets import QApplication
-
-    from bec_widgets.utils.theme_utils import css, theme_colors
 
     widget, _qtbot = stop_button
     bad, on_fill = theme_colors()["bad"], theme_colors()["on_primary"]
@@ -126,7 +125,7 @@ def test_rest_is_a_light_red_and_hover_fills_with_red(stop_button):
 
 
 def test_emergency_stop_is_a_dark_red_distinct_from_hover(stop_button):
-    from bec_widgets.utils.theme_utils import theme_colors
+    from bec_qthemes import theme_colors
 
     widget, _qtbot = stop_button
     hover = widget.style_colors()["hover_background"]
@@ -141,7 +140,7 @@ def test_emergency_stop_is_a_dark_red_distinct_from_hover(stop_button):
 
 
 def test_divider_is_never_the_danger_colour(qtbot, mocked_client):
-    from bec_widgets.utils.theme_utils import theme_colors
+    from bec_qthemes import theme_colors
 
     widget = StopButton(client=mocked_client)
     qtbot.addWidget(widget)

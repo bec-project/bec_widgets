@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 from enum import IntEnum
-from functools import partial
 from typing import TYPE_CHECKING, Any, List, Tuple
 
 from bec_lib.logger import bec_logger
-from bec_qthemes import apply_theme, material_icon
+from bec_qthemes import apply_theme, theme_icon
 from qtpy import QtCore, QtGui, QtWidgets
 
-from bec_widgets.utils.colors import get_accent_colors
 from bec_widgets.utils.error_popups import SafeSlot
 from bec_widgets.widgets.control.device_manager.components.device_table.device_table import (
     SortTableItem,
@@ -22,7 +20,6 @@ from bec_widgets.widgets.control.device_manager.components.ophyd_validation impo
 )
 
 if TYPE_CHECKING:
-    from bec_widgets.utils.colors import AccentColor
     from bec_widgets.widgets.control.device_manager.components.device_table.device_table import (
         _ValidationResultIter,
     )
@@ -44,9 +41,8 @@ class DeviceStatusItem(QtWidgets.QWidget):
         self._transparent_button_style = "background-color: transparent; border: none;"
 
         # Get validation icons
-        self.colors = get_accent_colors()
         self._icon_size = (20, 20)
-        self.icons = get_validation_icons(self.colors, self._icon_size)
+        self.icons = get_validation_icons()
 
         self._setup_ui()
         self._update_display()
@@ -198,7 +194,7 @@ class ValidationSection(QtWidgets.QGroupBox):
         """Update the summary label."""
         self.summary_label.setText(text)
         if icon:
-            self.summary_icon.setPixmap(icon)
+            self.summary_icon.setPixmap(icon.pixmap(24, 24))
 
 
 class UploadRedisDialog(QtWidgets.QDialog):
@@ -223,15 +219,13 @@ class UploadRedisDialog(QtWidgets.QDialog):
         self.device_configs: dict[str, Tuple[dict, int, int]] = device_configs or {}
         self._transparent_button_style = "background-color: transparent; border: none;"
 
-        self.colors = get_accent_colors()
-        self.icons = get_validation_icons(self.colors, (20, 20))
-        material_icon_partial = partial(material_icon, size=(24, 24), filled=True)
+        self.icons = get_validation_icons()
         self._label_icons = {
-            "success": material_icon_partial("check_circle", color=self.colors.success),
-            "warning": material_icon_partial("warning", color=self.colors.warning),
-            "error": material_icon_partial("error", color=self.colors.emergency),
-            "reload": material_icon_partial("refresh", color=self.colors.default),
-            "upload": material_icon_partial("cloud_upload", color=self.colors.default),
+            "success": theme_icon("check_circle", "ACCENT_SUCCESS", filled=True),
+            "warning": theme_icon("warning", "ACCENT_WARNING", filled=True),
+            "error": theme_icon("error", "ACCENT_EMERGENCY", filled=True),
+            "reload": theme_icon("refresh", "ACCENT_DEFAULT", filled=True),
+            "upload": theme_icon("cloud_upload", "ACCENT_DEFAULT", filled=True),
         }
 
         # Track validation states

@@ -2,6 +2,7 @@ import pytest
 from qtpy.QtCore import QPointF
 
 from bec_widgets.tests.client_mocks import mocked_client
+from bec_widgets.utils.colors import apply_theme, get_accent_colors
 from bec_widgets.widgets.plots.waveform.waveform import Waveform
 
 
@@ -108,3 +109,23 @@ def test_tick_item_cleanup(plot_widget_with_tick_item):
     assert ticks == None
     assert tick_item.item_on_plot is False
     assert tick_item.tick_item is None
+
+
+def test_indicator_items_follow_theme_change(plot_widget_with_arrow_item):
+    """Tick and arrow on a plot take the accent colours of the theme switched to."""
+    arrow_item, plot_item = plot_widget_with_arrow_item
+    widget = arrow_item.parent()
+    tick_item = widget.tick_item
+    arrow_item.add_to_plot()
+    tick_item.add_to_plot()
+    light_highlight = get_accent_colors().highlight.name()
+
+    apply_theme("dark")
+    accent_colors = get_accent_colors()
+    assert accent_colors.highlight.name() != light_highlight
+
+    assert tick_item.tick.color.name() == accent_colors.highlight.name()
+    assert arrow_item.arrow_item.opts["pen"].color().name() == accent_colors.emergency.name()
+    assert arrow_item.arrow_item.opts["brush"].color().name() == accent_colors.highlight.name()
+    arrow_item.remove_from_plot()
+    tick_item.remove_from_plot()

@@ -3,7 +3,7 @@ from __future__ import annotations
 from functools import partial
 
 from bec_lib import bec_logger
-from bec_qthemes import material_icon
+from bec_qthemes import theme_icon
 from qtpy.QtCore import Qt
 from qtpy.QtGui import QPixmap
 from qtpy.QtWidgets import (
@@ -27,7 +27,6 @@ from qtpy.QtWidgets import (
 )
 
 from bec_widgets import BECWidget, SafeSlot
-from bec_widgets.utils.colors import get_accent_colors
 from bec_widgets.widgets.containers.dock_area.profile_utils import (
     get_profile_info,
     is_quick_select,
@@ -55,7 +54,6 @@ class WorkSpaceManager(BECWidget, QWidget):
         self.profile_namespace = (
             getattr(target_widget, "profile_namespace", None) if target_widget else None
         )
-        self.accent_colors = get_accent_colors()
         self._init_ui()
         if self.target_widget is not None and hasattr(self.target_widget, "profile_changed"):
             self.target_widget.profile_changed.connect(self.on_profile_changed)
@@ -178,7 +176,7 @@ class WorkSpaceManager(BECWidget, QWidget):
             "Switch to this profile",
             self.switch_profile,
             filled=is_active,
-            color=(self.accent_colors.success if is_active else None),
+            token="ACCENT_SUCCESS" if is_active else None,
         )
 
         # Quick-select (yellow if enabled)
@@ -188,7 +186,7 @@ class WorkSpaceManager(BECWidget, QWidget):
             "Include in quick selection",
             self.toggle_quick_select,
             filled=quick,
-            color=(self.accent_colors.warning if quick else None),
+            token="ACCENT_WARNING" if quick else None,
         )
 
         # Delete (red, disabled when read-only)
@@ -197,7 +195,7 @@ class WorkSpaceManager(BECWidget, QWidget):
             "delete",
             "Delete this profile",
             self.delete_profile,
-            color=self.accent_colors.emergency,
+            token="ACCENT_EMERGENCY",
         )
         if is_read_only:
             delete_button.setEnabled(False)
@@ -217,10 +215,10 @@ class WorkSpaceManager(BECWidget, QWidget):
         slot: callable,
         *,
         filled: bool = False,
-        color: str | None = None,
+        token: str | None = None,
     ):
         button = QToolButton(parent=parent)
-        button.setIcon(material_icon(icon_name, filled=filled, color=color))
+        button.setIcon(theme_icon(icon_name, token, filled=filled))
         button.setToolTip(tooltip)
         button.clicked.connect(partial(slot, parent.profile_name))
         parent.layout().addWidget(button)

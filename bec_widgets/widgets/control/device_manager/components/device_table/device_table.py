@@ -11,12 +11,10 @@ from typing import TYPE_CHECKING, Any, Callable, Iterable, Tuple
 from bec_lib.atlas_models import Device as DeviceModel
 from bec_lib.callback_handler import EventType
 from bec_lib.logger import bec_logger
-from bec_qthemes import material_icon
+from bec_qthemes import theme_icon
 from qtpy import QtCore, QtGui, QtWidgets
-from thefuzz import fuzz
 
 from bec_widgets.utils.bec_widget import BECWidget
-from bec_widgets.utils.colors import get_accent_colors
 from bec_widgets.utils.error_popups import SafeSlot
 from bec_widgets.utils.fuzzy_search import is_match
 from bec_widgets.widgets.control.device_manager.components.device_table.device_table_row import (
@@ -232,18 +230,10 @@ class DeviceTable(BECWidget, QtWidgets.QWidget):
 
         # General attributes
         self._icon_size = (18, 18)
-        self._colors = get_accent_colors()
-        self._icons = get_validation_icons(self._colors, self._icon_size)
+        self._icons = get_validation_icons()
         self._check_box_icons = {
-            "checked": material_icon(
-                "check_box", size=(24, 24), color=self._colors.default, convert_to_pixmap=False
-            ),
-            "unchecked": material_icon(
-                "check_box_outline_blank",
-                size=(24, 24),
-                color=self._colors.default,
-                convert_to_pixmap=False,
-            ),
+            "checked": theme_icon("check_box", "ACCENT_DEFAULT"),
+            "unchecked": theme_icon("check_box_outline_blank", "ACCENT_DEFAULT"),
         }
         self._layout = QtWidgets.QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)

@@ -1,45 +1,72 @@
-from unittest import mock
+import ast
+from pathlib import Path
 
-from qtpy.QtCore import QSize
-from qtpy.QtGui import QColor, QIcon
-from qtpy.QtWidgets import QApplication, QWidget
+import pytest
+import shiboken6
+from qtpy.QtWidgets import QWidget
 
-from bec_widgets.utils.theme_utils import crisp_icon, crisp_pixmap, css, theme_colors
-
-
-def test_crisp_icons_render_at_the_device_pixel_ratio(qtbot):
-    host = QWidget()
-    qtbot.addWidget(host)
-    with mock.patch.object(host, "devicePixelRatioF", return_value=2.0):
-        pixmap = crisp_pixmap("delete", 18, QColor("red"), widget=host)
-        icon = crisp_icon("delete", 18, QColor("red"), widget=host)
-    assert pixmap.size() == QSize(36, 36)
-    assert pixmap.devicePixelRatio() == 2.0
-    assert QSize(36, 36) in icon.availableSizes(QIcon.Mode.Normal)
-    normal = icon.pixmap(QSize(18, 18), 2.0, QIcon.Mode.Normal).toImage()
-    disabled = icon.pixmap(QSize(18, 18), 2.0, QIcon.Mode.Disabled).toImage()
-    assert normal.size() == QSize(36, 36)
-    assert normal != disabled
+import bec_widgets
+from bec_widgets.utils.colors import apply_theme
+from bec_widgets.utils.theme_utils import connect_theme_change
 
 
-def test_crisp_pixmap_applies_the_ratio_once_on_hidpi_applications(qtbot):
-    """The icon keeps its logical size when the application itself runs at ratio 2."""
-    host = QWidget()
-    qtbot.addWidget(host)
-    app = QApplication.instance()
-    with (
-        mock.patch.object(host, "devicePixelRatioF", return_value=2.0),
-        mock.patch.object(app, "devicePixelRatio", return_value=2.0),
-    ):
-        pixmap = crisp_pixmap("check_circle", 16, QColor("green"), filled=True, widget=host)
-    assert pixmap.size() == QSize(32, 32)
-    assert pixmap.deviceIndependentSize().toSize() == QSize(16, 16)
+class _Recorder(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.themes = []
+
+    def record(self, theme: str):
+        self.themes.append(theme)
 
 
-def test_theme_colors_and_css(qtbot):
-    colors = theme_colors()
-    for key in ("fg", "muted", "bg", "card", "border", "primary", "on_primary", "ok", "bad"):
-        assert isinstance(colors[key], QColor)
-    assert colors["muted"].alphaF() < 1
-    assert css(QColor(10, 20, 30)) == "rgba(10, 20, 30, 255)"
-    assert css(QColor(10, 20, 30), 0.5) == "rgba(10, 20, 30, 128)"
+def test_connect_theme_change_calls_the_slot_until_the_owner_is_gone(qtbot):
+    owner = _Recorder()
+    connect_theme_change(owner, owner.record)
+    apply_theme("dark")
+    apply_theme("light")
+    assert owner.themes == ["dark", "light"]
+
+    owner.deleteLater()
+    qtbot.waitUntil(lambda: not shiboken6.isValid(owner), timeout=1000)
+    apply_theme("dark")
+
+
+def test_buttons_get_icons_that_follow_the_theme():
+    """``setIcon(material_icon(...))`` freezes the colour: material_icon returns a pixmap."""
+    frozen = []
+    for path in Path(bec_widgets.__file__).parent.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call) or getattr(node.func, "attr", "") != "setIcon":
+                continue
+            for arg in node.args:
+                if isinstance(arg, ast.Call) and getattr(arg.func, "id", "") == "material_icon":
+                    keywords = {keyword.arg: keyword.value for keyword in arg.keywords}
+                    as_pixmap = keywords.get("convert_to_pixmap")
+                    if as_pixmap is None or getattr(as_pixmap, "value", None) is not False:
+                        frozen.append(f"{path.name}:{arg.lineno}")
+    assert not frozen, f"Use theme_icon() for: {frozen}"
+
+
+def _icon_tokens() -> dict[str, str]:
+    """Every token written as ``theme_icon(name, "TOKEN")`` or ``token="TOKEN"``, and where."""
+    tokens = {}
+    for path in Path(bec_widgets.__file__).parent.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            args = [keyword.value for keyword in node.keywords if keyword.arg == "token"]
+            if getattr(node.func, "id", "") == "theme_icon":
+                args += node.args[1:2]
+            for constant in (child for arg in args for child in ast.walk(arg)):
+                if isinstance(constant, ast.Constant) and isinstance(constant.value, str):
+                    tokens[constant.value] = f"{path.name}:{node.lineno}"
+    return tokens
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_every_icon_token_exists_in_the_theme(qapp, theme):
+    tokens = _icon_tokens()
+    assert {"ACCENT_SUCCESS", "ACCENT_WARNING", "ACCENT_EMERGENCY"} <= tokens.keys()
+    apply_theme(theme)
+    unknown = {token: place for token, place in tokens.items() if token not in qapp.theme.colors}
+    assert not unknown, f"Not in the {theme} theme: {unknown}"

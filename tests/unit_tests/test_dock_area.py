@@ -7,14 +7,16 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import shiboken6
+from bec_qthemes import material_icon
 from qtpy.QtCore import QSettings, Qt, QTimer
-from qtpy.QtGui import QPixmap
+from qtpy.QtGui import QIcon, QPixmap
 from qtpy.QtWidgets import QApplication, QDialog, QMessageBox, QSplitter, QToolButton, QWidget
 
 import bec_widgets.widgets.containers.dock_area.basic_dock_area as basic_dock_module
 import bec_widgets.widgets.containers.dock_area.dock_area as dock_area_module
 import bec_widgets.widgets.containers.dock_area.profile_utils as profile_utils
 from bec_widgets.tests.client_mocks import mocked_client
+from bec_widgets.utils.colors import apply_theme, get_accent_colors
 from bec_widgets.widgets.containers.dock_area.basic_dock_area import (
     DockAreaWidget,
     DockSettingsDialog,
@@ -45,6 +47,17 @@ from bec_widgets.widgets.containers.dock_area.settings.dialogs import (
 )
 from bec_widgets.widgets.containers.dock_area.settings.workspace_manager import WorkSpaceManager
 from bec_widgets.widgets.plots.waveform.waveform import Waveform
+
+
+def _icon_colour(icon) -> str | None:
+    """Return the colour of the first fully opaque pixel of an icon."""
+    img = icon.pixmap(20, 20).toImage()
+    for y in range(img.height()):
+        for x in range(img.width()):
+            colour = img.pixelColor(x, y)
+            if colour.alpha() == 255:
+                return colour.name()
+    return None
 
 
 @pytest.fixture
@@ -1636,6 +1649,34 @@ class TestWorkSpaceManager:
 
         assert is_quick_select(name) is (not initial)
         assert target.refresh_calls >= 1
+
+    def test_action_icons_follow_theme(self, qtbot, workspace_manager_target):
+        name = "profile_theme"
+        self._create_profiles([name])
+        target = workspace_manager_target()
+        target._current_profile_name = name
+        manager = WorkSpaceManager(target_widget=target)
+        qtbot.addWidget(manager)
+        manager._select_by_name(name)
+
+        def row_icon_colours():
+            for row in range(manager.profile_table.rowCount()):
+                if manager.profile_table.item(row, manager.COL_NAME).text() == name:
+                    cell = manager.profile_table.cellWidget(row, manager.COL_ACTIONS)
+                    return [_icon_colour(b.icon()) for b in cell.findChildren(QToolButton)]
+            return None
+
+        light = row_icon_colours()
+
+        apply_theme("dark")
+
+        accents = get_accent_colors()
+        play, star, delete = row_icon_colours()
+        assert [play, star, delete] != light
+        assert play == accents.success.name()
+        assert star == _icon_colour(QIcon(material_icon("star")))
+        assert delete == accents.emergency.name()
+        assert manager._current_selected_profile() == name
 
     def test_global_experimental_features_flag_persists(self):
         assert is_experimental_features_enabled() is False

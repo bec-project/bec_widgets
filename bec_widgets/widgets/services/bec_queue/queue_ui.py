@@ -7,6 +7,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Callable
 
+from bec_qthemes import DPR_EVENTS, crisp_icon, crisp_pixmap, css, theme_colors
 from qtpy.QtCore import (
     QEasingCurve,
     QEvent,
@@ -31,7 +32,6 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from bec_widgets.utils.theme_utils import DPR_EVENTS, crisp_icon, crisp_pixmap, css, theme_colors
 from bec_widgets.widgets.progress.scan_progressbar.scan_hook_tracker import format_duration
 from bec_widgets.widgets.progress.scan_progressbar.scan_ui import ElidedLabel, args_items
 from bec_widgets.widgets.progress.stage_bar import Tone, mono_font

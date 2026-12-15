@@ -5,7 +5,7 @@ import re
 import markdown
 from bec_lib.endpoints import MessageEndpoints
 from bec_lib.script_executor import upload_script
-from bec_qthemes import material_icon
+from bec_qthemes import theme_icon
 from qtpy.QtGui import QKeySequence, QShortcut
 from qtpy.QtWidgets import QTextEdit
 
@@ -296,11 +296,11 @@ class DeveloperWidget(DockAreaWidget):
         # Add appropriate icon based on file type
         if "script" in scope:
             # Use script icon for script files
-            icon = material_icon("script", size=(24, 24))
+            icon = theme_icon("script")
             self.monaco.set_file_icon(file_name, icon)
         elif "macro" in scope:
             # Use function icon for macro files
-            icon = material_icon("function", size=(24, 24))
+            icon = theme_icon("function")
             self.monaco.set_file_icon(file_name, icon)
 
     @SafeSlot()

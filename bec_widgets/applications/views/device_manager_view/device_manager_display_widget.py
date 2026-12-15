@@ -13,7 +13,7 @@ from bec_lib.file_utils import DeviceConfigWriter
 from bec_lib.logger import bec_logger
 from bec_lib.messages import ConfigAction, ScanStatusMessage
 from bec_lib.plugin_helper import plugin_package_name, plugin_repo_path
-from bec_qthemes import apply_theme, material_icon
+from bec_qthemes import apply_theme, theme_icon
 from qtpy.QtCore import QMetaObject, Qt, QThreadPool, Signal
 from qtpy.QtWidgets import (
     QApplication,
@@ -33,7 +33,6 @@ from bec_widgets.applications.views.device_manager_view.device_manager_dialogs.u
     UploadRedisDialog,
 )
 from bec_widgets.utils.busy_loader import BusyStateWidget
-from bec_widgets.utils.colors import get_accent_colors
 from bec_widgets.utils.error_popups import SafeSlot
 from bec_widgets.utils.toolbars.actions import MaterialIconAction
 from bec_widgets.utils.toolbars.bundles import ToolbarBundle
@@ -91,18 +90,10 @@ class CustomBusyWidget(BusyStateWidget):
 
         # Cancel button
         self.cancel_button = QPushButton("Cancel Upload", parent=self)
-        self.cancel_button.setIcon(material_icon("cancel"))
+        self.cancel_button.setIcon(theme_icon("cancel", "ON_PRIMARY"))
+        self.cancel_button.setProperty("variant", "danger")
         self.cancel_button.clicked.connect(self.cancel_requested.emit)
         self.cancel_button.setFixedSize(136, 36)
-        color = get_accent_colors()
-        self.cancel_button.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {color.emergency.name()};
-                color: white;
-                font-weight: 600;
-                border-radius: 6px;
-            }}
-            """)
 
         # Progress below the spinner, cancel button at the bottom
         self.content_layout.insertWidget(

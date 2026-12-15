@@ -222,9 +222,9 @@ def test_apply_theme(qtbot, mocked_client):
     dark_axis_color = widget.pi.getAxis("left").pen().color().name()
     dark_label_color = widget.pi.getAxis("left").textPen().color().name()
 
-    assert dark_bg == "#141414"
-    assert dark_axis_color == "#cccccc"
-    assert dark_label_color == "#ffffff"
+    assert dark_bg == "#0d0e10"
+    assert dark_axis_color == "#bfc1c4"
+    assert dark_label_color == "#edeef0"
 
     apply_theme("light")
 
@@ -233,6 +233,6 @@ def test_apply_theme(qtbot, mocked_client):
     light_axis_color = widget.pi.getAxis("left").pen().color().name()
     light_label_color = widget.pi.getAxis("left").textPen().color().name()
 
-    assert light_bg == "#e9ecef"
-    assert light_axis_color == "#666666"
-    assert light_label_color == "#000000"
+    assert light_bg == "#ffffff"
+    assert light_axis_color == "#5c5e65"
+    assert light_label_color == "#161a20"

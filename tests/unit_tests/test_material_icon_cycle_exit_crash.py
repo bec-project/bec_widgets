@@ -40,7 +40,7 @@ _SCRIPT = textwrap.dedent("""
     # Icons first, owner afterwards: the collector then visits every icon engine before the
     # QIcon and the dicts that hold it, as it did for the DeviceTable/OphydValidation icon caches
     # at interpreter exit.
-    icons = get_validation_icons(get_accent_colors(), (18, 18))
+    icons = get_validation_icons()
     owner = IconOwner()
     owner._icons = icons
     owner.cycle = owner

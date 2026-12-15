@@ -5,12 +5,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 import numpy as np
-import pyqtgraph as pg
 from bec_lib import bec_logger, messages
 from bec_lib.data_api import ScanTarget, SourceKey, SubscriptionUpdate
 from bec_lib.endpoints import MessageEndpoints
 from bec_lib.utils.import_utils import lazy_import_from
-from bec_qthemes import material_icon
+from bec_qthemes import theme_icon
 from pydantic import BaseModel, Field, field_validator
 from qtpy.QtCore import QObject, Qt, QThread, Signal
 from qtpy.QtGui import QTransform
@@ -18,7 +17,7 @@ from qtpy.QtWidgets import QDialog, QPushButton, QVBoxLayout
 from toolz import partition
 
 from bec_widgets.utils.bec_connector import ConnectionConfig
-from bec_widgets.utils.colors import Colors, get_accent_colors
+from bec_widgets.utils.colors import Colors
 from bec_widgets.utils.error_popups import SafeProperty, SafeSlot
 from bec_widgets.utils.qt_data_subscription import QtDataSubscription
 from bec_widgets.utils.settings_dialog import SettingsDialog
@@ -609,8 +608,7 @@ class Heatmap(ImageBase):
             self.scan_history_widget.scan_selected.connect(self._on_history_scan_selected)
             self.scan_history_widget.no_scan_selected.connect(self._on_history_scan_deselected)
             request_plotting_button = QPushButton(
-                material_icon("play_arrow", size=(24, 24), color=get_accent_colors().success),
-                "Request Plotting",
+                theme_icon("play_arrow", "ACCENT_SUCCESS"), "Request Plotting"
             )
             request_plotting_button.clicked.connect(self._request_history_plot)
             self.scan_history_dialog = QDialog(modal=False)

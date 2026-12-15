@@ -6,10 +6,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from bec_qthemes import css, theme_colors
 from qtpy.QtCore import Qt
 from qtpy.QtWidgets import QLabel, QSizePolicy, QWidget
 
-from bec_widgets.utils.theme_utils import css, theme_colors
 from bec_widgets.widgets.progress.stage_bar import Chip, Tone
 
 # Keyword arguments that every scan request carries and that say nothing about the scan itself.
