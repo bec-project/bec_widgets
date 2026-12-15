@@ -1,6 +1,14 @@
 # CHANGELOG
 
 
+## v4.0.2 (2026-12-15)
+
+### Bug Fixes
+
+- **tests**: Give each test its own fake redis and a 10 ms listener poll
+  ([`faa8555`](https://github.com/bec-project/bec_widgets/commit/faa8555cca47cd533fec1a4f14cfb44498336463))
+
+
 ## v4.0.1 (2026-12-15)
 
 ### Bug Fixes

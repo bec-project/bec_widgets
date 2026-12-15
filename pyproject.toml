@@ -1,6 +1,6 @@
 [project]
 name = "bec_widgets"
-version = "4.0.1"
+version = "4.0.2"
 description = "BEC Widgets"
 requires-python = ">=3.11"
 classifiers = [
