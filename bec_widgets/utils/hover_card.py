@@ -11,6 +11,7 @@ from enum import StrEnum
 from typing import Callable
 
 import shiboken6
+from bec_qthemes import css, theme_colors
 from qtpy.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer
 from qtpy.QtGui import QColor, QCursor, QGuiApplication, QWindow
 from qtpy.QtWidgets import (
@@ -23,7 +24,6 @@ from qtpy.QtWidgets import (
 )
 
 from bec_widgets.utils.error_popups import SafeSlot
-from bec_widgets.utils.theme_utils import css, theme_colors
 
 # focus the user gave the anchor on purpose, as opposed to Qt focusing it on window activation
 KEYBOARD_FOCUS_REASONS = (Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason)

@@ -4,8 +4,8 @@ from datetime import datetime
 
 from bec_lib.logger import bec_logger
 from bec_lib.messages import ScanHistoryMessage
-from bec_qthemes import material_icon
-from qtpy import QtGui, QtWidgets
+from bec_qthemes import theme_icon
+from qtpy import QtCore, QtGui, QtWidgets
 
 from bec_widgets.utils.bec_widget import BECWidget, ConnectionConfig
 from bec_widgets.utils.colors import get_theme_palette
@@ -95,7 +95,8 @@ class ScanHistoryMetadataViewer(BECWidget, QtWidgets.QGroupBox):
             copy_button.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Minimum)
             copy_button.setContentsMargins(0, 0, 0, 0)
             copy_button.setStyleSheet("padding: 0px; margin: 0px; border: none;")
-            copy_button.setIcon(material_icon(icon_name="content_copy", size=(16, 16)))
+            copy_button.setIcon(theme_icon("content_copy"))
+            copy_button.setIconSize(QtCore.QSize(16, 16))
             copy_button.setToolTip("Copy to clipboard")
             copy_button.setVisible(False)
             copy_button.setEnabled(False)

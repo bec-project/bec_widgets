@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 
-from bec_qthemes._icon.material_icons import material_icon
+from bec_qthemes import theme_icon
 from qtpy.QtCore import QSize
 from qtpy.QtGui import QColor
 from qtpy.QtWidgets import (
@@ -87,7 +87,7 @@ class RingCardWidget(QFrame):
         self.mode_combo.addItems(["Manual", "Scan Progress", "Device Readback"])
         self.mode_combo.currentTextChanged.connect(self._update_mode)
 
-        delete_btn = QPushButton(material_icon("delete"), "")
+        delete_btn = QPushButton(theme_icon("delete"), "")
 
         color = self._get_theme_color("ACCENT_HIGHLIGHT")
         delete_btn.setStyleSheet(f"background-color: {color.name() if color else '#CC181E'}")
@@ -179,7 +179,7 @@ class RingCardWidget(QFrame):
 
         # Set initial button state based on link_colors
         if self.ring.config.link_colors:
-            self.ui.color_sync_button.setIcon(material_icon("link"))
+            self.ui.color_sync_button.setIcon(theme_icon("link"))
             self.ui.color_sync_button.setToolTip(
                 "Colors are linked - background derives from main color"
             )
@@ -189,7 +189,7 @@ class RingCardWidget(QFrame):
             self.ring.set_color(self.ring.config.color)
             self.ui.background_color_button.set_color(self.ring.background_color)
         else:
-            self.ui.color_sync_button.setIcon(material_icon("link_off"))
+            self.ui.color_sync_button.setIcon(theme_icon("link_off"))
             self.ui.color_sync_button.setToolTip(
                 "Colors are unlinked - set background independently"
             )
@@ -207,7 +207,7 @@ class RingCardWidget(QFrame):
 
         # Update button icon and tooltip based on state
         if checked:
-            self.ui.color_sync_button.setIcon(material_icon("link"))
+            self.ui.color_sync_button.setIcon(theme_icon("link"))
             self.ui.color_sync_button.setToolTip(
                 "Colors are linked - background derives from main color"
             )
@@ -216,7 +216,7 @@ class RingCardWidget(QFrame):
             # Update UI to show the new background color
             self.ui.background_color_button.set_color(self.ring.background_color)
         else:
-            self.ui.color_sync_button.setIcon(material_icon("link_off"))
+            self.ui.color_sync_button.setIcon(theme_icon("link_off"))
             self.ui.color_sync_button.setToolTip(
                 "Colors are unlinked - set background independently"
             )
@@ -345,7 +345,7 @@ class RingSettings(SettingWidget):
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(10)
 
-        add_button = QPushButton(material_icon("add"), "Add Ring")
+        add_button = QPushButton(theme_icon("add"), "Add Ring")
         add_button.clicked.connect(self.add_ring)
 
         self.center_label_edit = QLineEdit(self.container.center_label.text())
@@ -354,7 +354,7 @@ class RingSettings(SettingWidget):
 
         self.colormap_toggle = QPushButton()
         self.colormap_toggle.setCheckable(True)
-        self.colormap_toggle.setIcon(material_icon("palette"))
+        self.colormap_toggle.setIcon(theme_icon("palette"))
         self.colormap_toggle.setToolTip(
             f"Colormap mode is {'enabled' if self.container.color_map else 'disabled'}"
         )

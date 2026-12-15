@@ -5,11 +5,10 @@ from typing import TYPE_CHECKING
 from bec_lib.callback_handler import EventType
 from bec_lib.logger import bec_logger
 from bec_lib.messages import ScanHistoryMessage
-from bec_qthemes import material_icon
+from bec_qthemes import material_icon, theme_icon
 from qtpy import QtCore, QtGui, QtWidgets
 
 from bec_widgets.utils.bec_widget import BECWidget, ConnectionConfig
-from bec_widgets.utils.colors import get_accent_colors
 from bec_widgets.utils.error_popups import SafeSlot
 from bec_widgets.widgets.utility.spinner.spinner import SpinnerWidget
 
@@ -99,7 +98,6 @@ class ScanHistoryView(BECWidget, QtWidgets.QTreeWidget):
         self.max_length = max_length  # Maximum number of scan history entries to keep
         self.bec_scan_history_manager = BECHistoryManager(parent=self, client=self.client)
         self._set_policies()
-        self.apply_theme()
         self.currentItemChanged.connect(self._current_item_changed)
         header = self.header()
         header.setToolTip(f"Last {self.max_length} scans in history.")
@@ -130,28 +128,17 @@ class ScanHistoryView(BECWidget, QtWidgets.QTreeWidget):
         for column in range(1, self.columnCount()):
             header.setSectionResizeMode(column, QtWidgets.QHeaderView.ResizeMode.Stretch)
 
-    def _create_status_icons(self) -> dict[str, QtGui.QIcon]:
+    @staticmethod
+    def _create_status_icons() -> dict[str, QtGui.QIcon]:
         """Create status icons for the scan history."""
-        colors = get_accent_colors()
         return {
-            "closed": material_icon(
-                icon_name="fiber_manual_record", filled=True, color=colors.success
-            ),
-            "halted": material_icon(
-                icon_name="fiber_manual_record", filled=True, color=colors.warning
-            ),
-            "aborted": material_icon(
-                icon_name="fiber_manual_record", filled=True, color=colors.emergency
-            ),
+            "closed": theme_icon("fiber_manual_record", "ACCENT_SUCCESS", filled=True),
+            "halted": theme_icon("fiber_manual_record", "ACCENT_WARNING", filled=True),
+            "aborted": theme_icon("fiber_manual_record", "ACCENT_EMERGENCY", filled=True),
             "unknown": material_icon(
-                icon_name="fiber_manual_record", filled=True, color=QtGui.QColor("#b0bec5")
+                "fiber_manual_record", filled=True, color="#b0bec5", convert_to_pixmap=False
             ),
         }
-
-    def apply_theme(self, theme: str | None = None):
-        """Apply the theme to the widget."""
-        self.status_icons = self._create_status_icons()
-        self.repaint()
 
     def _add_overlay(self):
         self._overlay_widget = QtWidgets.QWidget()

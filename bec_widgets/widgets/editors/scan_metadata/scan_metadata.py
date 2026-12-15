@@ -89,6 +89,8 @@ class ScanMetadata(BECWidget, QWidget):
         self._form.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
         main_layout.addWidget(self._form)
         self._validity_message = QLabel("Not yet validated", self)
+        # Accent colour role of the validity message ("success" / "emergency"); None until validated.
+        self._validity_role: str | None = None
         self._validity_message.setWordWrap(True)
         self._validity_message.setTextFormat(Qt.TextFormat.PlainText)
         main_layout.addWidget(self._validity_message)
@@ -178,9 +180,8 @@ class ScanMetadata(BECWidget, QWidget):
             bool: Whether the metadata is valid.
         """
         valid = self._form.validate()
-        accents = get_accent_colors()
         if valid:
-            self._set_validity(accents.success.name(), "Validation successful", "")
+            self._set_validity("success", "Validation successful", "")
             # Round trip: the scan queue validates the metadata against the schema again.
             self.form_data_updated.emit(self._finalize(self._form.get_data(round_trip=True)))
         else:
@@ -191,7 +192,7 @@ class ScanMetadata(BECWidget, QWidget):
             else:
                 summary = f"{len(titles)} invalid fields: {', '.join(titles)}"
             details = "\n".join(self._messages(errors))
-            self._set_validity(accents.emergency.name(), summary, details)
+            self._set_validity("emergency", summary, details)
             self.form_data_cleared.emit(None)
         self.validity_proc.emit(valid)
         return valid
@@ -218,10 +219,26 @@ class ScanMetadata(BECWidget, QWidget):
             return self._form.field_label(name)
         return name or "Form"
 
-    def _set_validity(self, color: str, summary: str, details: str):
-        self._validity_message.setStyleSheet(f"color: {color};")
+    def _set_validity(self, role: str, summary: str, details: str):
+        self._validity_role = role
+        self._colour_validity_message()
         self._validity_message.setText(summary)
         self._validity_message.setToolTip(details)
+
+    def _colour_validity_message(self):
+        if self._validity_role is None:
+            return
+        color = getattr(get_accent_colors(), self._validity_role).name()
+        self._validity_message.setStyleSheet(f"color: {color};")
+
+    @SafeSlot(str)
+    def apply_theme(self, theme: str):
+        """Recolour the validity message for the new theme.
+
+        Args:
+            theme (str): The name of the new theme.
+        """
+        self._colour_validity_message()
 
     def _finalize(self, data: dict[str, Any]) -> dict[str, Any]:
         data = {

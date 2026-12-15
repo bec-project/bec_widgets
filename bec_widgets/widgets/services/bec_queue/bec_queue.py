@@ -8,6 +8,7 @@ from __future__ import annotations
 import time
 from enum import StrEnum
 
+from bec_qthemes import DPR_EVENTS, crisp_icon, css, theme_colors
 from qtpy.QtCore import QEvent, QSize, Qt, QTimer
 from qtpy.QtGui import QAction, QFont, QPainter, QPen
 from qtpy.QtWidgets import (
@@ -26,7 +27,6 @@ from qtpy.QtWidgets import (
 
 from bec_widgets.utils.bec_widget import BECWidget
 from bec_widgets.utils.error_popups import SafeProperty, SafeSlot
-from bec_widgets.utils.theme_utils import DPR_EVENTS, crisp_icon, css, theme_colors
 from bec_widgets.widgets.progress.scan_progressbar.scan_progressbar import ScanProgressBar
 from bec_widgets.widgets.progress.stage_bar import Chip, Tone, mono_font
 from bec_widgets.widgets.services.bec_queue.queue_model import (

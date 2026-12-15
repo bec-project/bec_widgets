@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, Sequence
 import numpy as np
 from bec_lib.data_api import SubscriptionUpdate
 from bec_lib.device import Device, Signal
-from bec_qthemes import material_icon
+from bec_qthemes import theme_icon
 from qtpy.QtCore import Signal as QSignal
 from qtpy.QtWidgets import (
     QApplication,
@@ -211,7 +211,7 @@ class SignalLabel(BECWidget, QWidget):
         self._layout.addWidget(self._display)
 
         self._select_button = QToolButton()
-        self._select_button.setIcon(material_icon(icon_name="settings", size=(20, 20)))
+        self._select_button.setIcon(theme_icon("settings"))
         self._show_select_button: bool = show_select_button
         self._layout.addWidget(self._select_button)
         self._display.setMinimumHeight(self._select_button.sizeHint().height())

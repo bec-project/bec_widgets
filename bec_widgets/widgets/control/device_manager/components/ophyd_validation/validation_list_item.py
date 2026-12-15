@@ -5,7 +5,6 @@ from typing import Literal
 from bec_lib.logger import bec_logger
 from qtpy import QtCore, QtGui, QtWidgets
 
-from bec_widgets.utils.colors import get_accent_colors
 from bec_widgets.utils.error_popups import SafeSlot
 from bec_widgets.widgets.control.device_manager.components.ophyd_validation import (
     ConfigStatus,
@@ -144,11 +143,8 @@ class ValidationListItem(QtWidgets.QWidget):
             return
         self.device_model: DeviceTestModel = device_model
         self.is_running: bool = False
-        self._colors = get_accent_colors()
         self._icon_size = icon_size
-        self._validation_icons = validation_icons or get_validation_icons(
-            colors=self._colors, icon_size=self._icon_size, convert_to_pixmap=False
-        )
+        self._validation_icons = validation_icons or get_validation_icons()
 
         self.main_layout = QtWidgets.QHBoxLayout(self)
         self.main_layout.setContentsMargins(2, 2, 2, 2)

@@ -13,6 +13,7 @@ from enum import StrEnum
 from typing import Callable
 
 from bec_lib.logger import bec_logger
+from bec_qthemes import DPR_EVENTS, crisp_pixmap, theme_colors
 from qtpy.QtCore import (
     QEasingCurve,
     QEvent,
@@ -38,7 +39,6 @@ from bec_widgets.utils.hover_card import (
     HoverCard,
     HoverCardController,
 )
-from bec_widgets.utils.theme_utils import DPR_EVENTS, crisp_pixmap, theme_colors
 from bec_widgets.widgets.progress.stage_bar import BarMode, Chip, StageBar, Tone
 
 logger = bec_logger.logger

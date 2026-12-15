@@ -8,11 +8,10 @@ from __future__ import annotations
 
 from enum import StrEnum
 
+from bec_qthemes import css, theme_colors
 from qtpy.QtCore import Property, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from qtpy.QtGui import QColor, QFont, QFontDatabase, QFontMetricsF, QPainter, QPainterPath, QPen
 from qtpy.QtWidgets import QApplication, QLabel, QSizePolicy, QWidget
-
-from bec_widgets.utils.theme_utils import css, theme_colors
 
 
 class Tone(StrEnum):

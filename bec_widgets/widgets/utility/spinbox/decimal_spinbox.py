@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import sys
 
-from bec_qthemes import material_icon
+from bec_qthemes import theme_icon
 from qtpy.QtGui import Qt
 from qtpy.QtWidgets import (
     QApplication,
@@ -31,7 +31,7 @@ class BECSpinBox(QDoubleSpinBox):
 
         # Create an embedded settings button.
         self.setting_button = QToolButton(self)
-        self.setting_button.setIcon(material_icon("settings"))
+        self.setting_button.setIcon(theme_icon("settings"))
         self.setting_button.setToolTip("Set number of decimals")
         self.setting_button.setCursor(Qt.PointingHandCursor)
         self.setting_button.setFocusPolicy(Qt.NoFocus)

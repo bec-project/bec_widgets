@@ -7,6 +7,7 @@ from __future__ import annotations
 import time
 
 from bec_lib.logger import bec_logger
+from bec_qthemes import css, theme_colors
 from qtpy.QtCore import QPoint, QRectF, Qt, QTimer, Signal
 from qtpy.QtGui import QFontInfo, QPainter, QPen
 from qtpy.QtWidgets import (
@@ -22,7 +23,6 @@ from qtpy.QtWidgets import (
 from bec_widgets.utils.bec_widget import BECWidget
 from bec_widgets.utils.error_popups import SafeProperty, SafeSlot
 from bec_widgets.utils.flow_layout import FlowLayoutWidget
-from bec_widgets.utils.theme_utils import css, theme_colors
 from bec_widgets.widgets.control.buttons.stop_button.stop_button import StopAction, StopButton
 from bec_widgets.widgets.progress.scan_progressbar.scan_hook_tracker import (
     ScanHookTracker,

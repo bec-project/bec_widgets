@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from bec_qthemes import material_icon
+from bec_qthemes import theme_icon
 from qtpy.QtCore import Qt, QTimer
 from qtpy.QtWidgets import (
     QApplication,
@@ -34,7 +34,7 @@ class WidgetFinderComboBox(QComboBox):
         self.setMinimumWidth(200)
         # find button inside combobox
         self.find_button = QToolButton(self)
-        self.find_button.setIcon(material_icon("frame_inspect"))
+        self.find_button.setIcon(theme_icon("frame_inspect"))
         self.find_button.setCursor(Qt.PointingHandCursor)
         self.find_button.setFocusPolicy(Qt.NoFocus)
         self.find_button.setToolTip("Highlight selected widget")
@@ -43,7 +43,7 @@ class WidgetFinderComboBox(QComboBox):
 
         # refresh button inside combobox
         self.refresh_button = QToolButton(self)
-        self.refresh_button.setIcon(material_icon("refresh"))
+        self.refresh_button.setIcon(theme_icon("refresh"))
         self.refresh_button.setCursor(Qt.PointingHandCursor)
         self.refresh_button.setFocusPolicy(Qt.NoFocus)
         self.refresh_button.setToolTip("Refresh widget list")

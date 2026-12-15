@@ -1,13 +1,10 @@
 import re
 from enum import IntEnum
-from functools import partial
 from typing import Any, Literal
 
-from bec_qthemes import material_icon
+from bec_qthemes import theme_icon
 from pydantic import BaseModel, Field
 from qtpy import QtGui
-
-from bec_widgets.utils.colors import AccentColors
 
 
 def format_error_to_md(device_name: str, raw_msg: str) -> str:
@@ -125,47 +122,20 @@ class DeviceTestModel(BaseModel):
     validation_msg: str = Field(default="", description="Message from the last validation attempt.")
 
 
-def get_validation_icons(
-    colors: AccentColors, icon_size: tuple[int, int], convert_to_pixmap: bool = False
-) -> dict[Literal["config_status", "connection_status"], dict[int, QtGui.QPixmap | QtGui.QIcon]]:
-    """Get icons for validation statuses for ConfigStatus and ConnectionStatus.
-
-    Args:
-        colors (AccentColors): The accent colors to use for the icons.
-        icon_size (tuple[int, int]): The size of the icons.
-        convert_to_pixmap (bool, optional): Whether to convert icons to pixmaps. Defaults to False.
-
-    Returns:
-        dict: A dictionary with icons for config and connection statuses.
-    """
-    material_icon_partial = partial(
-        material_icon, size=icon_size, convert_to_pixmap=convert_to_pixmap
-    )
-    icons = {
+def get_validation_icons() -> dict[
+    Literal["config_status", "connection_status"], dict[int, QtGui.QIcon]
+]:
+    """Get icons for the ConfigStatus and ConnectionStatus values; they follow the theme."""
+    return {
         "config_status": {
-            ConfigStatus.UNKNOWN.value: material_icon_partial(
-                icon_name="question_mark", color=colors.default
-            ),
-            ConfigStatus.VALID.value: material_icon_partial(
-                icon_name="check_circle", color=colors.success
-            ),
-            ConfigStatus.INVALID.value: material_icon_partial(
-                icon_name="error", color=colors.emergency
-            ),
+            ConfigStatus.UNKNOWN.value: theme_icon("question_mark", "ACCENT_DEFAULT"),
+            ConfigStatus.VALID.value: theme_icon("check_circle", "ACCENT_SUCCESS"),
+            ConfigStatus.INVALID.value: theme_icon("error", "ACCENT_EMERGENCY"),
         },
         "connection_status": {
-            ConnectionStatus.UNKNOWN.value: material_icon_partial(
-                icon_name="question_mark", color=colors.default
-            ),
-            ConnectionStatus.CANNOT_CONNECT.value: material_icon_partial(
-                icon_name="cable", color=colors.emergency
-            ),
-            ConnectionStatus.CAN_CONNECT.value: material_icon_partial(
-                icon_name="cable", color=colors.success
-            ),
-            ConnectionStatus.CONNECTED.value: material_icon_partial(
-                icon_name="cast_connected", color=colors.success
-            ),
+            ConnectionStatus.UNKNOWN.value: theme_icon("question_mark", "ACCENT_DEFAULT"),
+            ConnectionStatus.CANNOT_CONNECT.value: theme_icon("cable", "ACCENT_EMERGENCY"),
+            ConnectionStatus.CAN_CONNECT.value: theme_icon("cable", "ACCENT_SUCCESS"),
+            ConnectionStatus.CONNECTED.value: theme_icon("cast_connected", "ACCENT_SUCCESS"),
         },
     }
-    return icons

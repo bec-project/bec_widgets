@@ -2,7 +2,7 @@ from bec_widgets.applications.startup_profiler import startup_profiler  # isort:
 
 from bec_lib.endpoints import MessageEndpoints
 from bec_lib.logger import bec_logger
-from bec_qthemes import material_icon
+from bec_qthemes import theme_icon
 from qtpy.QtCore import QTimer
 from qtpy.QtGui import QAction  # type: ignore
 from qtpy.QtWidgets import QApplication, QHBoxLayout, QStackedWidget, QWidget
@@ -425,7 +425,7 @@ class BECMainApp(BECMainWindow):
 
             # Create and add the guided tour action
             tour_action = QAction("Start Guided Tour", self)
-            tour_action.setIcon(material_icon("help"))
+            tour_action.setIcon(theme_icon("help"))
             tour_action.triggered.connect(self.start_guided_tour)
             tour_action.setShortcut("F1")  # Add keyboard shortcut
             help_menu.addAction(tour_action)

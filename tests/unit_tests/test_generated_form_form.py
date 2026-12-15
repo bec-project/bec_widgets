@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from qtpy.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QLabel, QLineEdit
 
 from bec_widgets.tests.client_mocks import mocked_client
+from bec_widgets.utils.colors import apply_theme, get_accent_colors
 from bec_widgets.utils.forms_from_types.entry_list_editor import EntryListEditor
 from bec_widgets.utils.forms_from_types.pydantic_widget_form import (
     EXTRA_FIELDS_KEY,
@@ -394,6 +395,29 @@ def test_pydantic_widget_form_required_start_empty(qtbot):
     # clearing a value makes it missing again
     strict.set_partial_data({"count": None, "mounted": None})
     assert set(strict.validation_errors()) == {"count", "mounted"}
+
+
+def test_pydantic_widget_form_error_colours_follow_theme(qtbot):
+    form = PydanticWidgetForm(
+        RequiredNumbersSchema, required_start_empty=True, show_field_errors=True
+    )
+    qtbot.addWidget(form)
+    assert not form.validate()
+    label = form.layout().labelForField(form.field_widget("count"))
+    error_line = form.field_error_label("count")
+    assert get_accent_colors().emergency.name() in error_line.styleSheet()
+
+    apply_theme("dark")
+    dark_error = get_accent_colors().emergency.name()
+    assert dark_error in label.styleSheet()
+    assert dark_error in error_line.styleSheet()
+    # revalidating with the same messages keeps the new colour
+    assert not form.validate()
+    assert dark_error in error_line.styleSheet()
+    # a field that is valid again loses its error colour
+    form.set_partial_data({"count": 2})
+    form.validate()
+    assert label.styleSheet() == ""
 
 
 def test_pydantic_widget_form_empty_number_edits_emit_changed(qtbot):

@@ -430,19 +430,24 @@ def test_cleanup_of_one_box_keeps_the_shared_poll_for_the_other(qtbot, mocked_cl
 
 def test_icons_render_at_the_screen_pixel_ratio(status_box, monkeypatch):
     """The icons are drawn at the device pixel ratio, so they are sharp on HiDPI screens."""
+    from bec_qthemes import crisp_pixmap
     from qtpy.QtGui import QColor
 
-    from bec_widgets.utils import theme_utils
-    from bec_widgets.widgets.services.bec_status_box.status_box_widgets import rotated_pixmap
+    from bec_widgets.widgets.services.bec_status_box import status_box_widgets
 
     asked = []
 
-    def ratio(widget):
-        asked.append(widget)
-        return 2.0
+    def record(function):
+        def recorded(*args, widget=None, **kwargs):
+            asked.append(widget)
+            return function(*args, widget=widget, **kwargs)
 
-    # QLabel.pixmap() hands back a copy at the label's own ratio, so check the lookup instead
-    monkeypatch.setattr(theme_utils, "_device_pixel_ratio", ratio)
+        return recorded
+
+    # QLabel.pixmap() hands back a copy at the label's own ratio, so check which widget each icon
+    # is rendered for
+    for name in ("crisp_icon", "crisp_pixmap"):
+        monkeypatch.setattr(status_box_widgets, name, record(getattr(status_box_widgets, name)))
     info, metrics = _all_services()
     info["ScanServer"] = _status("ScanServer", BECStatus.BUSY)
     status_box.update_service_status(info, metrics)
@@ -460,8 +465,9 @@ def test_icons_render_at_the_screen_pixel_ratio(status_box, monkeypatch):
     ):
         assert widget in asked
     # a spinning icon keeps its pixel ratio and its size after the rotation
-    pixmap = theme_utils.crisp_pixmap("progress_activity", 20, QColor("red"), widget=busy.icon)
-    turned = rotated_pixmap(pixmap, 30)
+    monkeypatch.setattr(busy.icon, "devicePixelRatioF", lambda: 2.0)
+    pixmap = crisp_pixmap("progress_activity", 20, QColor("red"), widget=busy.icon)
+    turned = status_box_widgets.rotated_pixmap(pixmap, 30)
     assert turned.devicePixelRatio() == 2.0
     assert turned.size() == pixmap.size()
 
@@ -469,8 +475,9 @@ def test_icons_render_at_the_screen_pixel_ratio(status_box, monkeypatch):
 @pytest.mark.parametrize("theme", ["light", "dark"])
 def test_hovered_row_is_tinted(qtbot, mocked_client, theme):
     """A hovered row shows a tint also on a card, the surface the box sits on in a dock."""
+    from bec_qthemes import theme_colors
+
     from bec_widgets.utils.colors import apply_theme
-    from bec_widgets.utils.theme_utils import theme_colors
 
     apply_theme(theme)
     box = create_widget(

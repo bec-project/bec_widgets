@@ -986,8 +986,9 @@ def test_rpc_remove_closes_the_widget_and_keeps_the_queue(queue_widget, qtbot):
 def test_theme_switch_restyles_the_header_and_status_icons_without_a_queue_update(
     queue_widget, qtbot
 ):
+    from bec_qthemes import css, theme_colors
+
     from bec_widgets.utils.colors import apply_theme
-    from bec_widgets.utils.theme_utils import css, theme_colors
 
     apply_theme("light")
     try:

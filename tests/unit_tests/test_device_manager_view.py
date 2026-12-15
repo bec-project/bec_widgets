@@ -693,6 +693,26 @@ class TestDeviceManagerView:
         assert dark_window != light_window
         qtbot.waitUntil(lambda: card_color() == dark_window, timeout=2000)
 
+    @pytest.mark.parametrize("start, other", [("light", "dark"), ("dark", "light")])
+    def test_custom_busy_widget_cancel_button_follows_theme(
+        self, qtbot, mocked_client, start: str, other: str
+    ):
+        """The cancel icon and the emergency background follow a theme change."""
+        apply_theme(start)
+        widget = CustomBusyWidget(client=mocked_client)
+        qtbot.addWidget(widget)
+
+        def icon_colour():
+            img = widget.cancel_button.icon().pixmap(48, 48).toImage()
+            pixels = [img.pixelColor(x, y) for y in range(img.height()) for x in range(img.width())]
+            return max(pixels, key=lambda c: c.alpha()).name()
+
+        apply_theme(other)
+        theme = QtWidgets.QApplication.instance().theme
+        assert icon_colour() == theme.color("ON_PRIMARY").name()
+        shown = widget.cancel_button.grab().toImage().pixelColor(6, 6).name()
+        assert shown == theme.color("DANGER_BG").name()
+
     def test_device_manager_view_add_remove_device(
         self, device_manager_display_widget: DeviceManagerDisplayWidget, device_config
     ):

@@ -7,7 +7,7 @@ from typing import Literal
 
 from bec_lib.device import Positioner
 from bec_lib.logger import bec_logger
-from bec_qthemes import material_icon
+from bec_qthemes import material_icon, theme_icon
 from qtpy.QtCore import Signal
 from qtpy.QtGui import QDoubleValidator
 from qtpy.QtWidgets import QDoubleSpinBox
@@ -160,31 +160,14 @@ class PositionerBox2D(PositionerBoxBase):
         ]:
             b.setToolTip(tweak_tooltip)
 
-        icon_options = {"size": (16, 16), "convert_to_pixmap": False}
-        self.ui.tweak_increase_hor.setIcon(
-            material_icon(icon_name="keyboard_arrow_right", **icon_options)
-        )
-        self.ui.step_increase_hor.setIcon(
-            material_icon(icon_name="keyboard_double_arrow_right", **icon_options)
-        )
-        self.ui.tweak_decrease_hor.setIcon(
-            material_icon(icon_name="keyboard_arrow_left", **icon_options)
-        )
-        self.ui.step_decrease_hor.setIcon(
-            material_icon(icon_name="keyboard_double_arrow_left", **icon_options)
-        )
-        self.ui.tweak_increase_ver.setIcon(
-            material_icon(icon_name="keyboard_arrow_up", **icon_options)
-        )
-        self.ui.step_increase_ver.setIcon(
-            material_icon(icon_name="keyboard_double_arrow_up", **icon_options)
-        )
-        self.ui.tweak_decrease_ver.setIcon(
-            material_icon(icon_name="keyboard_arrow_down", **icon_options)
-        )
-        self.ui.step_decrease_ver.setIcon(
-            material_icon(icon_name="keyboard_double_arrow_down", **icon_options)
-        )
+        self.ui.tweak_increase_hor.setIcon(theme_icon("keyboard_arrow_right"))
+        self.ui.step_increase_hor.setIcon(theme_icon("keyboard_double_arrow_right"))
+        self.ui.tweak_decrease_hor.setIcon(theme_icon("keyboard_arrow_left"))
+        self.ui.step_decrease_hor.setIcon(theme_icon("keyboard_double_arrow_left"))
+        self.ui.tweak_increase_ver.setIcon(theme_icon("keyboard_arrow_up"))
+        self.ui.step_increase_ver.setIcon(theme_icon("keyboard_double_arrow_up"))
+        self.ui.tweak_decrease_ver.setIcon(theme_icon("keyboard_arrow_down"))
+        self.ui.step_decrease_ver.setIcon(theme_icon("keyboard_double_arrow_down"))
 
     @SafeProperty(str)
     def device_hor(self):

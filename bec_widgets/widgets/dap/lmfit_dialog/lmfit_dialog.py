@@ -6,7 +6,6 @@ from qtpy.QtCore import Signal
 from qtpy.QtWidgets import QPushButton, QSizePolicy, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from bec_widgets.utils.bec_widget import BECWidget
-from bec_widgets.utils.colors import get_accent_colors
 from bec_widgets.utils.error_popups import SafeProperty, SafeSlot
 from bec_widgets.utils.ui_loader import UILoader
 
@@ -64,7 +63,6 @@ class LMFitDialog(BECWidget, QWidget):
         self._active_actions = []
         self._enable_actions = True
         self._move_buttons = []
-        self._accent_colors = get_accent_colors()
         self.action_buttons = {}
         self._hide_curve_selection = False
         self._hide_summary = False
@@ -305,10 +303,7 @@ class LMFitDialog(BECWidget, QWidget):
                     button.setEnabled(True)
                 else:
                     button.setEnabled(False)
-                button.setStyleSheet(f"""
-                    QPushButton:enabled {{ background-color: {self._accent_colors.success.name()};color: white; }} 
-                    QPushButton:disabled {{ background-color: grey;color: white; }}
-                    """)
+                button.setProperty("variant", "success")
                 self.action_buttons[param_name] = button
                 layout = QVBoxLayout()
                 layout.addWidget(self.action_buttons[param_name])

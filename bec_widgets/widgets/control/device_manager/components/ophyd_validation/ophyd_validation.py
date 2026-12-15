@@ -22,7 +22,6 @@ from qtpy import QtCore, QtWidgets
 
 from bec_widgets.utils.bec_list import BECList
 from bec_widgets.utils.bec_widget import BECWidget
-from bec_widgets.utils.colors import get_accent_colors
 from bec_widgets.utils.error_popups import SafeProperty, SafeSlot
 from bec_widgets.widgets.control.device_manager.components.ophyd_validation import (
     ConfigStatus,
@@ -350,9 +349,7 @@ class LegendLabel(QtWidgets.QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent=parent)
-        self._icons = get_validation_icons(
-            colors=get_accent_colors(), icon_size=(18, 18), convert_to_pixmap=False
-        )
+        self._icons = get_validation_icons()
         layout = QtWidgets.QGridLayout(self)
         layout.setContentsMargins(4, 0, 4, 0)
         layout.setSpacing(8)
@@ -424,14 +421,11 @@ class OphydValidation(BECWidget, QtWidgets.QWidget):
                 self._trigger_validation_started
             )
 
-        self._validation_icons = get_validation_icons(
-            colors=get_accent_colors(), icon_size=(32, 32), convert_to_pixmap=False
-        )
+        self._validation_icons = get_validation_icons()
 
         self._main_layout = QtWidgets.QVBoxLayout(self)
         self._main_layout.setContentsMargins(0, 0, 0, 0)
         self._main_layout.setSpacing(4)
-        self._colors = get_accent_colors()
 
         # Setup main UI
         self.list_widget = self._create_list_widget_with_label("Running & Failed Validations")
@@ -458,14 +452,6 @@ class OphydValidation(BECWidget, QtWidgets.QWidget):
         if device_name in self._keep_visible_after_validation:
             self._keep_visible_after_validation.remove(device_name)
             self._remove_device(device_name)
-
-    def apply_theme(self, theme: str):
-        """Apply the current theme to the widget."""
-        self._colors = get_accent_colors()
-        # TODO consider removing as accent colors are the same across themes, or am I wrong?
-        self._stop_validation_button.setStyleSheet(
-            f"background-color: {self._colors.emergency.name()}; color: white; font-weight: bold; padding: 4px;"
-        )
 
     def _thread_pool_poll_loop(self):
         """Start the thread pool polling loop."""
@@ -518,9 +504,7 @@ class OphydValidation(BECWidget, QtWidgets.QWidget):
         # Stop Running validation button
         self._stop_validation_button = QtWidgets.QPushButton("Stop Running Validations")
         self._stop_validation_button.clicked.connect(self.cancel_all_validations)
-        self._stop_validation_button.setStyleSheet(
-            f"background-color: {self._colors.emergency.name()}; color: white; font-weight: bold; padding: 4px;"
-        )
+        self._stop_validation_button.setProperty("variant", "danger")
         self._stop_validation_button.setVisible(False)
         layout.addWidget(self._stop_validation_button)
         self.validations_are_running.connect(self._stop_validation_button.setVisible)
