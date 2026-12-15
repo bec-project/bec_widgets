@@ -1,6 +1,24 @@
 # CHANGELOG
 
 
+## v4.0.1 (2026-12-15)
+
+### Bug Fixes
+
+- **bec_status_box**: Tint a hovered service row so the hover shows on a card
+  ([`b7361ea`](https://github.com/bec-project/bec_widgets/commit/b7361eaa8601b67cf8feb480a3550f30e2276621))
+
+### Build System
+
+- Replace black and isort with ruff
+  ([`69f0769`](https://github.com/bec-project/bec_widgets/commit/69f0769f668ef826181da9cfa1e7be414913eca6))
+
+### Refactoring
+
+- **waveform**: Remove pandas output from get_all_data
+  ([`87eb01e`](https://github.com/bec-project/bec_widgets/commit/87eb01e429606d8649ec0b0e3f2180291215546b))
+
+
 ## v4.0.0 (2026-12-04)
 
 ### Features
