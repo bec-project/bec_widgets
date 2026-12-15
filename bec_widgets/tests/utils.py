@@ -11,12 +11,12 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
-import fakeredis
 import h5py
 from bec_lib import messages, service_config
 from bec_lib.client import BECClient
 from bec_lib.data_api import SourceKey
 from bec_lib.messages import _StoredDataInfo
+from bec_lib.tests.fixtures import FAKE_REDIS_POLL_MS, fake_redis_server
 from qtpy.QtCore import QEvent, QEventLoop
 
 from bec_widgets.tests.fake_devices import DEVICES, DMMock
@@ -37,7 +37,8 @@ _REDIS_CONN: QtRedisConnector | None = None
 def global_mock_qt_redis_connector(*_, **__):
     global _REDIS_CONN
     if _REDIS_CONN is None:
-        _REDIS_CONN = QtRedisConnector(bootstrap="localhost:1", redis_cls=fakeredis.FakeRedis)
+        _REDIS_CONN = QtRedisConnector(bootstrap="localhost:1", redis_cls=fake_redis_server)
+        _REDIS_CONN._managed_connection.LISTENER_POLL_MS = FAKE_REDIS_POLL_MS
     return _REDIS_CONN
 
 
