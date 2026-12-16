@@ -4,7 +4,7 @@ from qtpy.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen
 from qtpy.QtWidgets import QApplication, QWidget
 
 from bec_widgets.utils.bec_widget import BECWidget
-from bec_widgets.utils.colors import get_accent_colors, get_theme_palette, theme_color
+from bec_widgets.utils.colors import get_accent_colors, theme_color
 
 
 class PositionIndicator(BECWidget, QWidget):
@@ -236,7 +236,7 @@ class PositionIndicator(BECWidget, QWidget):
     def _theme_track_color() -> QColor:
         """The theme's track colour, which stays visible on cards and panels."""
         theme = getattr(QApplication.instance(), "theme", None)
-        return QColor(theme_color(theme, "TRACK_BG", get_theme_palette().mid().color()))
+        return QColor(theme_color(theme, "TRACK_BG", QApplication.palette().mid().color()))
 
     def _get_background_brush(self):
         if self._use_color_palette:
