@@ -86,7 +86,7 @@ class DeveloperWidget(DockAreaWidget):
         super().__init__(parent=parent, variant="compact", **kwargs)
 
         # Promote toolbar above the dock manager provided by the base class
-        self.toolbar = ModularToolBar(self)
+        self.toolbar = ModularToolBar(self, background_color=None)
         self.init_developer_toolbar()
         self._root_layout.insertWidget(0, self.toolbar)
 

@@ -38,14 +38,14 @@ class ModularToolBar(QToolBar):
         actions (dict, optional): A dictionary of action creators to populate the toolbar. Defaults to None.
         target_widget (QWidget, optional): The widget that the actions will target. Defaults to None.
         orientation (Literal["horizontal", "vertical"], optional): The initial orientation of the toolbar. Defaults to "horizontal".
-        background_color (str, optional): The background color of the toolbar. Defaults to "rgba(0, 0, 0, 0)".
+        background_color (str | None, optional): The background color of the toolbar. None gives it the window toolbar look of the theme. Defaults to "rgba(0, 0, 0, 0)".
     """
 
     def __init__(
         self,
         parent=None,
         orientation: Literal["horizontal", "vertical"] = "horizontal",
-        background_color: str = "rgba(0, 0, 0, 0)",
+        background_color: str | None = "rgba(0, 0, 0, 0)",
     ):
         super().__init__(parent=parent)
 
@@ -241,19 +241,22 @@ class ModularToolBar(QToolBar):
         else:
             bundle.remove_connection(name=connection_name)
 
-    def set_background_color(self, color: str = "rgba(0, 0, 0, 0)"):
+    def set_background_color(self, color: str | None = "rgba(0, 0, 0, 0)"):
         """
         Sets the background color and other appearance settings.
 
         Args:
-            color (str): The background color of the toolbar.
+            color (str | None): The background color of the toolbar. None gives it the window toolbar
+                look of the theme.
         """
         self.setIconSize(QSize(20, 20))
         self.setMovable(False)
         self.setFloatable(False)
         self.setContentsMargins(0, 0, 0, 0)
         self.background_color = color
-        self.setStyleSheet(f"QToolBar {{ background-color: {color}; border: none; }}")
+        self.setStyleSheet(
+            "" if color is None else f"QToolBar {{ background-color: {color}; border: none; }}"
+        )
 
     def set_orientation(self, orientation: Literal["horizontal", "vertical"]):
         """Sets the orientation of the toolbar.

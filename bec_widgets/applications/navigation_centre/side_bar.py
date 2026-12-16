@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from bec_material_icons import material_icon
+from bec_qthemes import theme_icon
 from qtpy import QtWidgets
 from qtpy.QtCore import QEasingCurve, QParallelAnimationGroup, QPropertyAnimation, Qt, Signal
 from qtpy.QtWidgets import (
@@ -79,7 +79,7 @@ class SideBar(QScrollArea):
 
         self.toggle = QToolButton(self)
         self.toggle.setCheckable(False)
-        self.toggle.setIcon(material_icon("keyboard_arrow_right", convert_to_pixmap=False))
+        self.toggle.setIcon(theme_icon("keyboard_arrow_right", "SIDE_FG"))
         self.toggle.clicked.connect(self.on_expand)
 
         self.toggle_row_layout.addWidget(self.title_label, 1, Qt.AlignLeft | Qt.AlignVCenter)
@@ -149,12 +149,8 @@ class SideBar(QScrollArea):
         Toggle the expansion state of the side bar.
         """
         self._is_expanded = not self._is_expanded
-        self.toggle.setIcon(
-            material_icon(
-                "keyboard_arrow_left" if self._is_expanded else "keyboard_arrow_right",
-                convert_to_pixmap=False,
-            )
-        )
+        arrow = "keyboard_arrow_left" if self._is_expanded else "keyboard_arrow_right"
+        self.toggle.setIcon(theme_icon(arrow, "SIDE_FG"))
 
         if self._is_expanded:
             self.toggle_row_layout.setAlignment(self.toggle, Qt.AlignRight | Qt.AlignVCenter)
@@ -194,13 +190,6 @@ class SideBar(QScrollArea):
 
     @SafeSlot(str)
     def _on_theme_changed(self, theme_name: str):
-        # Refresh toggle arrow icon so it picks up the new theme
-        self.toggle.setIcon(
-            material_icon(
-                "keyboard_arrow_left" if self._is_expanded else "keyboard_arrow_right",
-                convert_to_pixmap=False,
-            )
-        )
         # Refresh each component that supports it
         for comp in self.components.values():
             if hasattr(comp, "refresh_theme"):
