@@ -67,6 +67,19 @@ def test_curve_setting_init(curve_setting_fixture):
     assert "red" not in curve_setting.signal_x.styleSheet()
 
 
+def test_x_axis_fields_line_up_with_their_labels(curve_setting_fixture, qtbot):
+    curve_setting, _ = curve_setting_fixture
+    apply_theme("light")
+    curve_setting.show()
+    qtbot.waitExposed(curve_setting)
+    for label, field in (
+        (curve_setting.mode_combo_label, curve_setting.mode_combo),
+        (curve_setting.device_x_label, curve_setting.device_x),
+        (curve_setting.signal_x_label, curve_setting.signal_x),
+    ):
+        assert label.geometry().center().y() == field.geometry().center().y()
+
+
 def test_curve_setting_accept_changes(curve_setting_fixture, qtbot):
     """
     Test that calling accept_changes() applies x-axis mode changes

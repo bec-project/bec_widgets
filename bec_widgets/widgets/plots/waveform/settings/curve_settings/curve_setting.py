@@ -85,7 +85,7 @@ class CurveSetting(SettingWidget):
         self.x_axis_box.layout.addWidget(self.signal_x_label)
         self.x_axis_box.layout.addWidget(self.signal_x)
 
-        self.x_axis_box.setFixedHeight(80)
+        self.x_axis_box.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         self.layout.addWidget(self.x_axis_box)
 
     def _get_x_mode_from_waveform(self):
