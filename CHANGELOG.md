@@ -1,6 +1,20 @@
 # CHANGELOG
 
 
+## v4.0.3 (2026-12-16)
+
+### Bug Fixes
+
+- Paint the limit track and the idle spinner ring with the theme track colour
+  ([`72aa559`](https://github.com/bec-project/bec_widgets/commit/72aa559da6619e8b3aa8b329dd0af2b1e27f0fdc))
+
+- **beamline_state_manager**: Drop the side padding around state rows
+  ([`79fc511`](https://github.com/bec-project/bec_widgets/commit/79fc5113e6eefd1fe337a9a453842f5b1ac8ad41))
+
+- **positioner_box**: Grow the fixed device box to fit its content
+  ([`52bb45b`](https://github.com/bec-project/bec_widgets/commit/52bb45b4124e4a78288acf3480f80a5ccfc2c51d))
+
+
 ## v4.0.2 (2026-12-15)
 
 ### Bug Fixes
