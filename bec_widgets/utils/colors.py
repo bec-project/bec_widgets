@@ -7,8 +7,8 @@ from typing import Any, Literal
 import numpy as np
 import pyqtgraph as pg
 from bec_lib import bec_logger
+from bec_qthemes import AccentColors
 from bec_qthemes import apply_theme as apply_theme_global
-from bec_qthemes._theme import AccentColors
 from pydantic_core import PydanticCustomError
 from pyqtgraph.graphicsItems.GradientEditorItem import Gradients
 from qtpy.QtCore import QEvent, QEventLoop
