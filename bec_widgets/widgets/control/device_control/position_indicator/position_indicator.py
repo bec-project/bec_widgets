@@ -293,11 +293,12 @@ class PositionIndicator(BECWidget, QWidget):
 
 
 if __name__ == "__main__":  # pragma: no cover
-    from bec_qthemes import setup_theme
-    from qtpy.QtWidgets import QApplication, QSlider, QVBoxLayout
+    from qtpy.QtWidgets import QSlider, QVBoxLayout
+
+    from bec_widgets.utils.colors import apply_theme
 
     app = QApplication([])
-    setup_theme("dark")
+    apply_theme("dark")
     # Create position indicator and slider
     position_indicator = PositionIndicator()
     # position_indicator.set_range(0, 1)
