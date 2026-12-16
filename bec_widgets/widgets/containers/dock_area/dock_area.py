@@ -352,7 +352,7 @@ class BECDockArea(DockAreaWidget):
     ################################################################################
 
     def _setup_toolbar(self):
-        self.toolbar = ModularToolBar(parent=self)
+        self.toolbar = ModularToolBar(parent=self, background_color=None)
 
         plot_actions = {
             "waveform": (widget_icons["Waveform"], "Waveform", "Waveform"),

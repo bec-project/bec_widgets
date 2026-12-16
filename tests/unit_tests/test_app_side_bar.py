@@ -1,5 +1,9 @@
+from unittest.mock import patch
+
 import pytest
 from qtpy.QtCore import QParallelAnimationGroup, QSize
+from qtpy.QtGui import QColor
+from qtpy.QtWidgets import QApplication
 
 from bec_widgets.applications.navigation_centre.side_bar import SideBar
 from bec_widgets.applications.navigation_centre.side_bar_components import (
@@ -187,3 +191,19 @@ def test_dark_mode_item_is_action(sidebar, qtbot, monkeypatch):
     qtbot.wait(200)
     assert called["toggled"] is True
     assert dm.is_active() == before
+
+
+def _icon_colour(button) -> str:
+    image = button.icon().pixmap(QSize(40, 40)).toImage()
+    pixels = (image.pixelColor(x, y) for x in range(image.width()) for y in range(image.height()))
+    return next(pixel.name() for pixel in pixels if pixel.alpha() == 255)
+
+
+def test_side_panel_icons_use_its_own_text_colour(sidebar):
+    """A theme can give the side panel a dark background while the rest of the window is light."""
+    theme = QApplication.instance().theme
+    item = sidebar.add_item("widgets", "Item", "item")
+    dark_mode = sidebar.add_dark_mode_item()
+    buttons = (sidebar.toggle, item.icon_btn, dark_mode.icon_btn)
+    with patch.dict(theme._colors, {"SIDE_FG": QColor("#12ab34")}):
+        assert [_icon_colour(button) for button in buttons] == ["#12ab34"] * 3

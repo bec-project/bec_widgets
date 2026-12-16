@@ -3,8 +3,9 @@ from typing import Literal
 import pytest
 from qtpy.QtCore import QPoint, Qt
 from qtpy.QtGui import QContextMenuEvent
-from qtpy.QtWidgets import QComboBox, QLabel, QMenu, QStyle, QToolButton, QWidget
+from qtpy.QtWidgets import QApplication, QComboBox, QLabel, QMenu, QStyle, QToolButton, QWidget
 
+from bec_widgets.utils.colors import apply_theme
 from bec_widgets.utils.toolbars.actions import (
     DeviceSelectionAction,
     ExpandableMenuAction,
@@ -135,6 +136,16 @@ def test_set_background_color(toolbar_fixture):
     # Verify stylesheet
     expected_style = f"QToolBar {{ background-color: {new_color}; border: none; }}"
     assert toolbar.styleSheet() == expected_style
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_toolbar_without_a_background_color_looks_like_the_theme(qtbot, theme):
+    apply_theme(theme)
+    toolbar = ModularToolBar(background_color=None)
+    qtbot.addWidget(toolbar)
+    toolbar.resize(200, 32)
+    pixel = toolbar.grab().toImage().pixelColor(150, 10)
+    assert pixel.name() == QApplication.instance().theme.color("TOOL_BG").name()
 
 
 def test_set_orientation(toolbar_fixture, qtbot, dummy_widget):

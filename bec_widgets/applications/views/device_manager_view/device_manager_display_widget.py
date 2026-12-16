@@ -228,7 +228,7 @@ class DeviceManagerDisplayWidget(DockAreaWidget):
     ##############################
 
     def _add_toolbar(self):
-        self.toolbar = ModularToolBar(self)
+        self.toolbar = ModularToolBar(self, background_color=None)
 
         # Add IO actions
         self._add_io_actions()

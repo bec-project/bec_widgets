@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from bec_material_icons import material_icon
+from bec_qthemes import theme_icon
 from qtpy import QtCore
 from qtpy.QtCore import QEasingCurve, QPropertyAnimation, Qt
 from qtpy.QtWidgets import (
@@ -19,20 +19,6 @@ from bec_widgets.applications.navigation_centre.reveal_animator import (
     ANIMATION_DURATION,
     RevealAnimator,
 )
-
-
-def get_on_primary():
-    app = QApplication.instance()
-    if app is not None and hasattr(app, "theme"):
-        return app.theme.color("ON_PRIMARY")
-    return "#FFFFFF"
-
-
-def get_fg():
-    app = QApplication.instance()
-    if app is not None and hasattr(app, "theme"):
-        return app.theme.color("FG")
-    return "#FFFFFF"
 
 
 class SideBarSeparator(QFrame):
@@ -121,7 +107,7 @@ class NavigationItem(QWidget):
 
         # Main Icon
         self.icon_btn = QToolButton(self)
-        self.icon_btn.setIcon(material_icon(self._icon_name, filled=False, convert_to_pixmap=False))
+        self.icon_btn.setIcon(theme_icon(self._icon_name, "SIDE_FG"))
         self.icon_btn.setAutoRaise(True)
         self._icon_size_collapsed = QtCore.QSize(20, 20)
         self._icon_size_expanded = QtCore.QSize(26, 26)
@@ -275,13 +261,9 @@ class NavigationItem(QWidget):
         """
         self._toggled = value
         if value:
-            new_icon = material_icon(
-                self._icon_name, filled=True, color=get_on_primary(), convert_to_pixmap=False
-            )
+            new_icon = theme_icon(self._icon_name, "ON_PRIMARY", filled=True)
         else:
-            new_icon = material_icon(
-                self._icon_name, filled=False, color=get_fg(), convert_to_pixmap=False
-            )
+            new_icon = theme_icon(self._icon_name, "SIDE_FG")
         self.icon_btn.setIcon(new_icon)
         # Re-polish so QSS applies correct colors to icon/labels
         for w in (self, self.icon_btn, self.title_lbl, self.mini_lbl):
@@ -310,9 +292,6 @@ class NavigationItem(QWidget):
         self._exclusive = bool(value)
 
     def refresh_theme(self):
-        # Recompute icon/label colors according to current theme and state
-        # Trigger the toggled setter to rebuild the icon with the correct color
-        self.toggled = self._toggled
         # Ensure QSS-driven text/icon colors refresh
         for w in (self, self.icon_btn, self.title_lbl, self.mini_lbl):
             w.style().unpolish(w)
@@ -349,9 +328,7 @@ class DarkModeNavItem(NavigationItem):
         self.title_lbl.setText("Light mode" if is_dark else "Dark mode")
         self.mini_lbl.setText("Light" if is_dark else "Dark")
         # Update icon
-        self.icon_btn.setIcon(
-            material_icon("light_mode" if is_dark else "dark_mode", convert_to_pixmap=False)
-        )
+        self.icon_btn.setIcon(theme_icon("light_mode" if is_dark else "dark_mode", "SIDE_FG"))
 
     def refresh_theme(self):
         self._sync_from_qapp_theme()
