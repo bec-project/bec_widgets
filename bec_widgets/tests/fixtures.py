@@ -41,8 +41,7 @@ import numpy as np
 import pytest
 from bec_lib import messages
 from bec_lib.messages import _StoredDataInfo
-from bec_qthemes import apply_theme
-from bec_qthemes._theme import Theme
+from bec_qthemes import Theme, apply_theme
 from ophyd._dummy_shim import _dispatcher
 from pytestqt.exceptions import TimeoutError as QtBotTimeoutError
 from qtpy.QtWidgets import QApplication, QMessageBox
