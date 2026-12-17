@@ -1,6 +1,37 @@
 # CHANGELOG
 
 
+## v4.1.0 (2026-12-17)
+
+### Bug Fixes
+
+- **button_focus**: Let splitter handles react to hover with the macOS style
+  ([`4f19418`](https://github.com/bec-project/bec_widgets/commit/4f1941810bdae894650bebf3aaaa889949078c32))
+
+- **button_focus**: Round tooltips on macOS and bring them closer to the cursor
+  ([`e86fec0`](https://github.com/bec-project/bec_widgets/commit/e86fec090491f3a0dceb4eb5737891b69c978b8e))
+
+- **combobox**: Give completer popups the rounded corners and single edge of other popups
+  ([`e301177`](https://github.com/bec-project/bec_widgets/commit/e3011774e9f8a0f09ecf42e99368e1ad57f59697))
+
+- **curve_settings**: Line up the x axis labels with their fields
+  ([`7a4b072`](https://github.com/bec-project/bec_widgets/commit/7a4b0727304f9b3b941b132366b4859468fdc526))
+
+- **dock_area**: Keep dock contents inside the frame of their card
+  ([`0c9c1e6`](https://github.com/bec-project/bec_widgets/commit/0c9c1e6565c870bbaba163b0cb2e22b6b827e8dd))
+
+- **dock_area**: Keep theme styling after switching between light and dark
+  ([`ac1694e`](https://github.com/bec-project/bec_widgets/commit/ac1694e83e0b2d7a4565afc538f7be97df9ccdf1))
+
+- **toggle**: Make the track of a switched-off toggle visible in group boxes
+  ([`cf278c4`](https://github.com/bec-project/bec_widgets/commit/cf278c4790e9f582254049087726b6f1f903b19b))
+
+### Features
+
+- **theme**: Give the side panel and the dock area toolbars the frame colours of the theme
+  ([`7891787`](https://github.com/bec-project/bec_widgets/commit/789178739d8c700c255e97a42a7e5514fa9f06c4))
+
+
 ## v4.0.4 (2026-12-17)
 
 ### Bug Fixes
