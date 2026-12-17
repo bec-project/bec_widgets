@@ -3,9 +3,11 @@ import sys
 import textwrap
 from unittest import mock
 
-from qtpy.QtCore import QEvent, Qt
+import pytest
+from qtpy.QtCore import QEvent, QPoint, Qt
 from qtpy.QtGui import QFocusEvent, QKeyEvent
 from qtpy.QtWidgets import (
+    QLabel,
     QLineEdit,
     QPushButton,
     QSplitter,
@@ -15,6 +17,7 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
+from bec_widgets.utils import button_focus
 from bec_widgets.utils.button_focus import ButtonFocusStyle, disable_button_keyboard_focus
 
 # the style is application-wide and only read when a button is created: check it in an app of
@@ -217,3 +220,60 @@ def test_disable_wraps_the_platform_style_once():
         app.setStyle.assert_called_once()
         assert app.button_focus_style is app.setStyle.call_args.args[0]
         assert isinstance(app.button_focus_style, ButtonFocusStyle)
+
+
+@pytest.mark.parametrize("platform, translucent", [("darwin", True), ("linux", False)])
+def test_only_macos_tooltips_get_the_translucent_popup_look(
+    qtbot, monkeypatch, platform, translucent
+):
+    class QTipLabel(QLabel):
+        """Stands in for Qt's private tooltip window, which the style finds by its class name."""
+
+    monkeypatch.setattr(button_focus.sys, "platform", platform)
+    tip, label = QTipLabel("Save profile"), QLabel("Save profile")
+    for widget in (tip, label):
+        qtbot.addWidget(widget)
+        ButtonFocusStyle().polish(widget)
+    assert tip.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground) is translucent
+    assert bool(tip.windowFlags() & Qt.WindowType.FramelessWindowHint) is translucent
+    assert bool(tip.property("popup")) is translucent
+    assert not label.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+
+
+@pytest.mark.parametrize(
+    "cursor, placed_by_qt, expected",
+    [
+        (Qt.CursorShape.ArrowCursor, 40, 21),
+        (Qt.CursorShape.ArrowCursor, 80, 61),  # enlarged cursor
+        (Qt.CursorShape.ArrowCursor, 22, 21),  # small cursor image: not onto the cursor
+        (Qt.CursorShape.ArrowCursor, 16, 16),
+        (Qt.CursorShape.ArrowCursor, -10, -29),  # above the mouse at the bottom of the screen
+        (Qt.CursorShape.IBeamCursor, 22, 14),
+        (Qt.CursorShape.SizeHorCursor, 24, 24),
+        (None, 40, 40),  # the mouse is over another application
+    ],
+)
+def test_macos_tooltips_move_closer_to_the_cursor(
+    qtbot, monkeypatch, cursor, placed_by_qt, expected
+):
+    class QTipLabel(QLabel):
+        """Stands in for Qt's private tooltip window, which the style finds by its class name."""
+
+    host = None
+    if cursor is not None:
+        host = QWidget()
+        qtbot.addWidget(host)
+        host.setCursor(cursor)
+    mouse = QPoint(100, 300)
+    monkeypatch.setattr(button_focus.sys, "platform", "darwin")
+    monkeypatch.setattr(button_focus.QApplication, "widgetAt", lambda *_: host)
+    monkeypatch.setattr(button_focus, "QCursor", mock.Mock(pos=lambda: mouse))
+    style, tip = ButtonFocusStyle(), QTipLabel("Save profile")
+    qtbot.addWidget(tip)
+    style.polish(tip)
+    tip.move(mouse + QPoint(2, placed_by_qt))
+    tip.show()
+    assert tip.pos() - mouse == QPoint(2, expected)
+    mouse = QPoint(150, 400)  # Qt moves a visible tooltip along to the next widget
+    tip.move(mouse + QPoint(2, placed_by_qt))
+    assert tip.pos() - mouse == QPoint(2, expected)

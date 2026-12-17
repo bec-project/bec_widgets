@@ -17,22 +17,45 @@ changes that for every button of the application:
 
 It also lets splitter handles react to the mouse: the macOS style, unlike Fusion, never turns on
 hover for them, so the ``::handle:hover`` rules of the theme had no effect there.
+
+On macOS it also makes tooltip windows translucent, so the theme can round their corners, and
+moves them closer to the mouse.
 """
 
 from __future__ import annotations
 
-from qtpy.QtCore import QEvent, Qt
-from qtpy.QtWidgets import QAbstractButton, QApplication, QProxyStyle, QSplitterHandle, QStyle
+import sys
+
+from qtpy.QtCore import QEvent, QPoint, Qt
+from qtpy.QtGui import QCursor
+from qtpy.QtWidgets import (
+    QAbstractButton,
+    QApplication,
+    QLabel,
+    QProxyStyle,
+    QSplitterHandle,
+    QStyle,
+)
 
 ACTIVATION_KEYS = frozenset(
     (Qt.Key.Key_Space, Qt.Key.Key_Select, Qt.Key.Key_Return, Qt.Key.Key_Enter)
 )
 KEY_EVENTS = (QEvent.Type.KeyPress, QEvent.Type.KeyRelease)
+# Qt puts a tooltip at the lower edge of the cursor image, which on macOS reaches far below the
+# visible cursor. Per cursor: how far the tooltip moves up, and how close to the mouse position it
+# may get, which is 5 px below the visible cursor. An enlarged cursor has a larger image.
+MACOS_TOOLTIP_SHIFT = {
+    Qt.CursorShape.ArrowCursor: (19, 21),
+    Qt.CursorShape.IBeamCursor: (8, 14),
+    Qt.CursorShape.PointingHandCursor: (8, 24),
+}
 NO_TAB_FOCUS = ~Qt.FocusPolicy.TabFocus.value
 
 
 class ButtonFocusStyle(QProxyStyle):
     """The platform style, but buttons take the focus on a click only and ignore Space/Enter."""
+
+    _tooltip_pos: QPoint | None = None
 
     # pylint: disable=invalid-name
     def styleHint(self, hint, option=None, widget=None, return_data=None):
@@ -45,8 +68,15 @@ class ButtonFocusStyle(QProxyStyle):
         """
         Give every button click focus (also those that set a policy themselves, e.g. QToolButton
         sets TabFocus) and filter its activation keys. A button that takes no focus keeps that.
-        Splitter handles get hover events on every platform.
+        Splitter handles get hover events on every platform. On macOS a tooltip gets a
+        translucent window and the theme's popup look; without the frameless hint macOS fills
+        the corners of the window in grey.
         """
+        if sys.platform == "darwin" and isinstance(widget, QLabel) and widget.inherits("QTipLabel"):
+            widget.setProperty("popup", True)
+            widget.setWindowFlag(Qt.WindowType.FramelessWindowHint)
+            widget.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+            widget.installEventFilter(self)
         if isinstance(widget, QSplitterHandle):
             widget.setAttribute(Qt.WidgetAttribute.WA_Hover)
         if isinstance(widget, QAbstractButton):
@@ -62,7 +92,13 @@ class ButtonFocusStyle(QProxyStyle):
         return super().unpolish(widget)
 
     def eventFilter(self, obj, event):
-        """Swallow Space, Select, Return and Enter on buttons; keep Tab off them."""
+        """
+        Swallow Space, Select, Return and Enter on buttons; keep Tab off them. Move a tooltip
+        closer to the mouse each time Qt places it.
+        """
+        if isinstance(obj, QLabel) and event.type() == QEvent.Type.Move:
+            self._move_tooltip_closer(obj)
+            return False
         if not isinstance(obj, QAbstractButton):
             return False
         if event.type() == QEvent.Type.FocusOut:
@@ -70,6 +106,21 @@ class ButtonFocusStyle(QProxyStyle):
             obj.setFocusPolicy(Qt.FocusPolicy(obj.focusPolicy().value & NO_TAB_FOCUS))
             return False
         return event.type() in KEY_EVENTS and event.key() in ACTIVATION_KEYS
+
+    def _move_tooltip_closer(self, tooltip: QLabel):
+        if tooltip.pos() == self._tooltip_pos:
+            return  # the move below, not one by Qt
+        mouse = QCursor.pos()
+        under_mouse = QApplication.widgetAt(mouse)
+        shape = under_mouse.cursor().shape() if under_mouse else None
+        if shape not in MACOS_TOOLTIP_SHIFT:
+            return
+        shift, nearest = MACOS_TOOLTIP_SHIFT[shape]
+        # Qt puts it above the mouse at the bottom of the screen
+        below = tooltip.y() > mouse.y()
+        limit = mouse.y() + nearest if below else tooltip.screen().availableGeometry().top()
+        self._tooltip_pos = QPoint(tooltip.x(), min(tooltip.y(), max(tooltip.y() - shift, limit)))
+        tooltip.move(self._tooltip_pos)
 
 
 def disable_button_keyboard_focus(app: QApplication) -> None:
