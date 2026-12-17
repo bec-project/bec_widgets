@@ -1,6 +1,28 @@
 # CHANGELOG
 
 
+## v4.0.4 (2026-12-17)
+
+### Bug Fixes
+
+- Let icons follow the theme on their own
+  ([`5866eb6`](https://github.com/bec-project/bec_widgets/commit/5866eb6bf8f5491f94290d36bd2676c95c45da1f))
+
+- **position_indicator**: Start the demo with apply_theme
+  ([`1a9a754`](https://github.com/bec-project/bec_widgets/commit/1a9a754a421fc4fa045aed7dadbcb024d37c5025))
+
+### Refactoring
+
+- Import material icons from bec_material_icons
+  ([`03bf4b6`](https://github.com/bec-project/bec_widgets/commit/03bf4b6d05ee667a7e6c221e7943dfcd111df615))
+
+- Import Theme and AccentColors from the public bec_qthemes API
+  ([`b8e666c`](https://github.com/bec-project/bec_widgets/commit/b8e666c75fb8ce21d811e3e11514a3aee22a84cb))
+
+- **colors**: Remove get_theme_palette
+  ([`1dabadc`](https://github.com/bec-project/bec_widgets/commit/1dabadc052cc106c7994bca07571fbedca9f5592))
+
+
 ## v4.0.3 (2026-12-16)
 
 ### Bug Fixes
