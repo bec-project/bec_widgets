@@ -63,10 +63,13 @@ if [ "${#benchmark_scripts[@]}" -gt 0 ]; then
 fi
 
 if [ "${#pytest_dirs[@]}" -gt 0 ]; then
+  # The base side of a paired run executes the head's benchmarks, which may need code the
+  # base does not have yet. Keep the results of the benchmarks that did run.
   pytest \
     -q "${pytest_dirs[@]}" \
     --benchmark-only \
-    --benchmark-json "$pytest_json"
+    --benchmark-json "$pytest_json" \
+    || [ "${BENCHMARK_ALLOW_FAILURES:-0}" = "1" ]
 fi
 
 python .github/scripts/aggregate_benchmarks.py \

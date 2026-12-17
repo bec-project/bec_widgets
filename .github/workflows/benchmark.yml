@@ -7,11 +7,8 @@ permissions:
 
 env:
   BENCHMARK_JSON: benchmark-results/current.json
-  BENCHMARK_BASELINE_JSON: gh-pages-benchmark-data/benchmarks/latest.json
   BENCHMARK_SUMMARY: benchmark-results/summary.md
-  BENCHMARK_COMMAND: "bash .github/scripts/run_benchmarks.sh"
-  BENCHMARK_THRESHOLD_PERCENT: 20
-  BENCHMARK_HIGHER_IS_BETTER: false
+  BENCHMARK_THRESHOLD_PERCENT: 15
 
 jobs:
   benchmark_attempt:
@@ -28,7 +25,8 @@ jobs:
         attempt: [ 1, 2, 3 ]
 
     env:
-      BENCHMARK_JSON: benchmark-results/current-${{ matrix.attempt }}.json
+      BENCHMARK_PAIR_DIR: benchmark-results/pair
+      BENCHMARK_PAIR_ROUNDS: 2
       BEC_CORE_BRANCH: main
       OPHYD_DEVICES_BRANCH: main
       PLUGIN_REPO_BRANCH: main
@@ -43,6 +41,36 @@ jobs:
         with:
           repository: bec-project/bec_widgets
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Check out the base commit
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          # The base is what the change started from: the merge base with the target branch
+          # for pull requests and branches, the previous main commit for pushes to main.
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            base_sha="$(git merge-base HEAD "origin/$GITHUB_BASE_REF")"
+          elif [ "$GITHUB_REF" = "refs/heads/main" ] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            base_sha="$BEFORE_SHA"
+          else
+            base_sha="$(git merge-base HEAD origin/main)"
+          fi
+          if [ "$base_sha" = "$(git rev-parse HEAD)" ]; then
+            base_sha="$(git rev-parse HEAD^)"
+          fi
+          echo "Base commit: $base_sha"
+          echo "BENCHMARK_BASE_SHA=$base_sha" >> "$GITHUB_ENV"
+          echo "BENCHMARK_BASE_DIR=$RUNNER_TEMP/bw-base" >> "$GITHUB_ENV"
+          git worktree add --detach "$RUNNER_TEMP/bw-base" "$base_sha"
+
+          # Both sides run the head's benchmark suite, so a changed benchmark is not
+          # mistaken for a change in the widgets.
+          for path in tests/benchmarks tests/unit_tests/benchmarks .github/scripts; do
+            rm -rf "$RUNNER_TEMP/bw-base/$path"
+            mkdir -p "$(dirname "$RUNNER_TEMP/bw-base/$path")"
+            cp -r "$path" "$RUNNER_TEMP/bw-base/$path"
+          done
 
       - name: Set up Conda
         uses: conda-incubator/setup-miniconda@v4
@@ -74,15 +102,27 @@ jobs:
           cd ../
           python -m pip install -e ./ophyd_devices -e .[dev,pyside6] -e ./bec_testing_plugin pytest-benchmark
 
-          mkdir -p "$(dirname "$BENCHMARK_JSON")"
-          python .github/scripts/run_with_bec_servers.py -- bash -lc "$BENCHMARK_COMMAND"
-          test -s "$BENCHMARK_JSON"
+          # The base gets its own environment with the same BEC, ophyd_devices and plugin
+          # checkouts; bec_widgets and its dependencies are resolved from the base commit.
+          python -m venv "$RUNNER_TEMP/bw-base-venv"
+          "$RUNNER_TEMP/bw-base-venv/bin/python" -m pip install -q \
+            -e ./bec/bec_lib -e ./bec/bec_ipython_client -e ./bec/bec_server \
+            -e ./bec/pytest_bec_e2e -e ./ophyd_devices \
+            -e "$BENCHMARK_BASE_DIR[dev,pyside6]" -e ./bec_testing_plugin pytest-benchmark
+
+          mkdir -p "$BENCHMARK_PAIR_DIR"
+          echo "$BENCHMARK_BASE_SHA" > "$BENCHMARK_PAIR_DIR/base-sha.txt"
+          python .github/scripts/run_with_bec_servers.py -- \
+            env BENCHMARK_BASE_PYTHON="$RUNNER_TEMP/bw-base-venv/bin/python" \
+            BENCHMARK_HEAD_PYTHON="$(command -v python)" \
+            bash .github/scripts/run_paired_benchmarks.sh
+          test -s "$BENCHMARK_PAIR_DIR/head-1.json"
 
       - name: Upload benchmark artifact
         uses: actions/upload-artifact@v6
         with:
-          name: bw-benchmark-json-${{ matrix.attempt }}
-          path: ${{ env.BENCHMARK_JSON }}
+          name: bw-benchmark-pair-${{ matrix.attempt }}
+          path: ${{ env.BENCHMARK_PAIR_DIR }}
 
   benchmark:
     needs: [ benchmark_attempt ]
@@ -102,14 +142,19 @@ jobs:
       - name: Download benchmark attempts
         uses: actions/download-artifact@v7
         with:
-          pattern: bw-benchmark-json-*
+          pattern: bw-benchmark-pair-*
           path: benchmark-results/attempts
-          merge-multiple: true
 
-      - name: Aggregate benchmark attempts
+      - name: Aggregate head results for the benchmark history
         run: |
+          mkdir -p benchmark-results/head
+          for attempt in benchmark-results/attempts/*/; do
+            for file in "$attempt"head-*.json; do
+              cp "$file" "benchmark-results/head/$(basename "$attempt")-$(basename "$file")"
+            done
+          done
           python .github/scripts/aggregate_benchmarks.py \
-            --input-dir benchmark-results/attempts \
+            --input-dir benchmark-results/head \
             --output "$BENCHMARK_JSON"
 
       - name: Upload aggregate benchmark artifact
@@ -118,45 +163,22 @@ jobs:
           name: bw-benchmark-json
           path: ${{ env.BENCHMARK_JSON }}
 
-      - name: Fetch gh-pages benchmark data
-        run: |
-          if git ls-remote --exit-code --heads origin gh-pages; then
-            git clone --depth=1 --branch gh-pages "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" gh-pages-benchmark-data
-          else
-            mkdir -p gh-pages-benchmark-data
-          fi
-
-      - name: Compare with latest gh-pages benchmark
+      - name: Compare base and head
         id: compare
         continue-on-error: true
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if [ ! -s "$BENCHMARK_BASELINE_JSON" ]; then
-            mkdir -p "$(dirname "$BENCHMARK_SUMMARY")"
-            {
-              echo "<!-- bw-benchmark-comment -->"
-              echo "## Benchmark comparison"
-              echo
-              echo "No benchmark baseline was found on gh-pages."
-            } > "$BENCHMARK_SUMMARY"
-            exit 0
-          fi
-
-          args=(
-            --baseline "$BENCHMARK_BASELINE_JSON"
-            --current "$BENCHMARK_JSON"
-            --summary "$BENCHMARK_SUMMARY"
-            --threshold-percent "$BENCHMARK_THRESHOLD_PERCENT"
-          )
-
-          if [ "$BENCHMARK_HIGHER_IS_BETTER" = "true" ]; then
-            args+=(--higher-is-better)
-          fi
-
+          base_sha="$(cat benchmark-results/attempts/*/base-sha.txt 2>/dev/null | head -n 1)"
           set +e
-          python .github/scripts/compare_benchmarks.py "${args[@]}"
+          python .github/scripts/compare_paired_benchmarks.py \
+            --input-dir benchmark-results/attempts \
+            --summary "$BENCHMARK_SUMMARY" \
+            --threshold-percent "$BENCHMARK_THRESHOLD_PERCENT" \
+            --base-sha "$base_sha" \
+            --head-sha "$HEAD_SHA"
           status=$?
           set -e
-
           if [ ! -s "$BENCHMARK_SUMMARY" ]; then
             mkdir -p "$(dirname "$BENCHMARK_SUMMARY")"
             {
@@ -166,7 +188,7 @@ jobs:
               echo "Benchmark comparison failed before writing a summary."
             } > "$BENCHMARK_SUMMARY"
           fi
-
+          cat "$BENCHMARK_SUMMARY" >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
       - name: Find existing benchmark PR comment
