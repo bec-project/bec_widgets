@@ -1,0 +1,46 @@
+{
+  "BEC IPython client with companion app": {
+    "attempt_values": [
+      2.0660955437800004,
+      1.41863343974,
+      1.41090383242
+    ],
+    "attempts": 3,
+    "metric": "median-of-attempt-median-of-attempt-median",
+    "unit": "s",
+    "value": 1.41863343974
+  },
+  "BEC IPython client without companion app": {
+    "attempt_values": [
+      2.0148962477200003,
+      1.49565080492,
+      1.4071079184
+    ],
+    "attempts": 3,
+    "metric": "median-of-attempt-median-of-attempt-median",
+    "unit": "s",
+    "value": 1.49565080492
+  },
+  "Import bec_widgets": {
+    "attempt_values": [
+      0.0118292952,
+      0.00917123658,
+      0.008915474820000002
+    ],
+    "attempts": 3,
+    "metric": "median-of-attempt-median-of-attempt-median",
+    "unit": "s",
+    "value": 0.00917123658
+  },
+  "tests/unit_tests/benchmarks/test_dock_area_benchmark.py::test_add_waveform_to_dock_area": {
+    "attempt_values": [
+      0.16845328499999823,
+      0.14568119899999488,
+      0.13647420099994179
+    ],
+    "attempts": 3,
+    "metric": "median-of-attempt-median-of-attempt-median",
+    "unit": "s",
+    "value": 0.14568119899999488
+  }
+}
