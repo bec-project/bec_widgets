@@ -1,6 +1,33 @@
 # CHANGELOG
 
 
+## v4.2.0 (2026-12-18)
+
+### Bug Fixes
+
+- **ring_progress_bar**: Fold each ring's settings in a group box with mode and delete in its title
+  ([`34be218`](https://github.com/bec-project/bec_widgets/commit/34be21800955733ca48655489bb95cc7875ed51f))
+
+- **scan_control**: Tighten the spacing of the top rows and group boxes
+  ([`7f4a4b0`](https://github.com/bec-project/bec_widgets/commit/7f4a4b0674a01f6f95bb52f08ab978d0b7032508))
+
+- **tables**: Mark tables without a row header for the rounded header band
+  ([`acbfdc7`](https://github.com/bec-project/bec_widgets/commit/acbfdc7e2895e042e48114d448c2225f4c810866))
+
+### Continuous Integration
+
+- **benchmark**: Compare base and head on the same runner
+  ([`b9ef800`](https://github.com/bec-project/bec_widgets/commit/b9ef800cb240a79d48ae1f4859ead7add0190d8d))
+
+### Features
+
+- **curve_tree**: Editors fill their cells as a grid
+  ([`ed5aea9`](https://github.com/bec-project/bec_widgets/commit/ed5aea912a192251645a052a34d508e84008ab90))
+
+- **scan_control**: Foldable group boxes
+  ([`8ccc824`](https://github.com/bec-project/bec_widgets/commit/8ccc824083117c5122654f4d9c0924d5d5002530))
+
+
 ## v4.1.0 (2026-12-17)
 
 ### Bug Fixes
