@@ -46,6 +46,7 @@ from bec_widgets.widgets.containers.dock_area.settings.dialogs import (
     RestoreProfileDialog,
 )
 from bec_widgets.widgets.containers.dock_area.settings.workspace_manager import WorkSpaceManager
+from bec_widgets.widgets.containers.qt_ads import CDockAreaWidget
 from bec_widgets.widgets.plots.waveform.waveform import Waveform
 
 
@@ -261,6 +262,31 @@ def profile_helper(widget: BECDockArea) -> _NamespaceProfiles:
 
 class TestBasicDockArea:
     """Focused coverage for the lightweight DockAreaWidget base."""
+
+    @pytest.mark.parametrize("variant, margin", [("cards", 8), ("compact", 0)])
+    def test_cards_sit_inside_the_canvas(self, qtbot, mocked_client, variant, margin):
+        area = DockAreaWidget(client=mocked_client, variant=variant)
+        qtbot.addWidget(area)
+        area.resize(600, 400)
+        area.show()
+        qtbot.waitExposed(area)
+        area.new(QWidget(), object_name="left_card", where="left")
+        area.new(QWidget(), object_name="right_card", where="right")
+        manager = area.dock_manager
+        manager.restoreState(manager.saveState())
+        qtbot.wait(50)
+        cards = manager.findChildren(CDockAreaWidget)
+        assert len(cards) == 2
+        for card in cards:
+            top_left = card.mapTo(manager, card.rect().topLeft())
+            bottom_right = card.mapTo(manager, card.rect().bottomRight())
+            assert top_left.y() == margin
+            assert bottom_right.y() == manager.height() - 1 - margin
+        assert min(card.mapTo(manager, card.rect().topLeft()).x() for card in cards) == margin
+        assert (
+            max(card.mapTo(manager, card.rect().bottomRight()).x() for card in cards)
+            == manager.width() - 1 - margin
+        )
 
     def test_narrow_areas_keep_docks_inside_the_card_frame(self, qtbot, basic_dock_area):
         app = QApplication.instance()
