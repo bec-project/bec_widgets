@@ -34,6 +34,9 @@ from bec_widgets.widgets.containers.qt_ads import (
 
 logger = bec_logger.logger
 
+#: Canvas in pixels between the cards and the edges of a dock area with the "cards" variant.
+CARD_CANVAS_MARGIN = 8
+
 # Dynamic property tagging a splitter with its latest layout-ratio request; deferred applies of
 # older requests compare against it and skip themselves.
 _RATIO_REQUEST_PROPERTY = "_bec_layout_ratio_request"
@@ -174,6 +177,9 @@ class DockAreaWidget(BECWidget, QWidget):
         self.dock_manager.setColorSchemeMode(CDockManager.ColorSchemeMode.Light)
         self.dock_manager.setStyleSheet("")
         self.dock_manager.setProperty("variant", variant)
+        if variant == "cards":
+            # the manager paints the canvas, so the cards sit inside it instead of on the edges
+            self.dock_manager.layout().setContentsMargins(*[CARD_CANVAS_MARGIN] * 4)
 
         self._locked = False
         self._default_add_direction = (
