@@ -1,6 +1,14 @@
 # CHANGELOG
 
 
+## v4.2.1 (2026-12-21)
+
+### Bug Fixes
+
+- **dock_area**: Keep the cards 8 px inside the canvas
+  ([`6d4d7a9`](https://github.com/bec-project/bec_widgets/commit/6d4d7a9b12a8fe387873e3920c7f15868eeadf80))
+
+
 ## v4.2.0 (2026-12-18)
 
 ### Bug Fixes
