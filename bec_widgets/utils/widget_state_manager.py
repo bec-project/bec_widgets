@@ -34,6 +34,31 @@ PROPERTY_TO_SKIP = [
 ]
 
 
+def open_settings(path: str, fmt: QSettings.Format = QSettings.IniFormat) -> QSettings:
+    """
+    Open a settings file that may contain Python objects pickled by an older PySide6.
+
+    PySide6 6.12 refuses to unpickle them. It parses the file section by section and raises the
+    error on a later value() call for any key. Parsing the whole file here takes that error away
+    from the readers; the refused entries read back as None.
+
+    Args:
+        path(str): Path of the settings file.
+        fmt(QSettings.Format): File format to use.
+
+    Returns:
+        QSettings: The opened settings.
+    """
+    settings = QSettings(path, fmt)
+    keys = settings.allKeys()
+    if keys:
+        try:
+            settings.value(keys[0])
+        except RuntimeError as exc:
+            logger.warning(f"Ignoring unreadable entries in '{path}': {exc}")
+    return settings
+
+
 class WidgetStateManager:
     """
     Manage saving and loading widget state to/from an INI file.
@@ -88,7 +113,7 @@ class WidgetStateManager:
                 self.widget, "Load Settings", "", "INI Files (*.ini)"
             )
         if filename:
-            settings = QSettings(filename, QSettings.IniFormat)
+            settings = open_settings(filename)
             self._load_widget_state_qsettings(self.widget, settings)
         elif settings:
             # If settings are provided, load the state from the provided QSettings object

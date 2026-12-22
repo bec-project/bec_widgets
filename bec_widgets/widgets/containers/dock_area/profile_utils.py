@@ -31,6 +31,7 @@ from qtpy.QtGui import QPixmap
 from qtpy.QtWidgets import QApplication
 
 from bec_widgets.utils.name_utils import sanitize_namespace
+from bec_widgets.utils.widget_state_manager import open_settings
 from bec_widgets.widgets.containers.qt_ads import CDockWidget
 
 logger = bec_logger.logger
@@ -307,7 +308,7 @@ def _existing_runtime_settings(name: str, namespace: str | None = None) -> QSett
     """
     for path in runtime_profile_candidates(name, namespace):
         if os.path.exists(path):
-            return QSettings(path, QSettings.IniFormat)
+            return open_settings(path)
     return None
 
 
@@ -325,7 +326,7 @@ def _existing_baseline_settings(name: str, namespace: str | None = None) -> QSet
     """
     for path in baseline_profile_candidates(name, namespace):
         if os.path.exists(path):
-            return QSettings(path, QSettings.IniFormat)
+            return open_settings(path)
     return None
 
 
@@ -558,7 +559,7 @@ def open_baseline_settings(name: str, namespace: str | None = None) -> QSettings
         QSettings: Settings instance targeting the baseline profile file.
     """
     baseline_profile_candidates(name, namespace)
-    return QSettings(baseline_profile_path(name, namespace), QSettings.IniFormat)
+    return open_settings(baseline_profile_path(name, namespace))
 
 
 def open_runtime_settings(name: str, namespace: str | None = None) -> QSettings:
@@ -573,7 +574,7 @@ def open_runtime_settings(name: str, namespace: str | None = None) -> QSettings:
         QSettings: Settings instance targeting the runtime profile file.
     """
     runtime_profile_candidates(name, namespace)
-    return QSettings(runtime_profile_path(name, namespace), QSettings.IniFormat)
+    return open_settings(runtime_profile_path(name, namespace))
 
 
 def _app_settings() -> QSettings:
@@ -1000,9 +1001,9 @@ def get_profile_info(name: str, namespace: str | None = None) -> ProfileInfo:
     read_only = origin in {"module", "plugin"}
     prefer_runtime = os.path.exists(r_path)
     if prefer_runtime:
-        s = QSettings(r_path, QSettings.IniFormat)
+        s = open_settings(r_path)
     elif os.path.exists(b_path):
-        s = QSettings(b_path, QSettings.IniFormat)
+        s = open_settings(b_path)
     else:
         s = None
     if s is None:
