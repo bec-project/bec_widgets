@@ -6,11 +6,11 @@ def main():  # pragma: no cover
         return
     from PySide6.QtDesigner import QPyDesignerCustomWidgetCollection
 
-    from bec_widgets.widgets.control.device_control.positioner_box.positioner_box.positioner_box_plugin import (
-        PositionerBoxPlugin,
+    from bec_widgets.widgets.control.device_control.positioner_grid.positioner_grid_plugin import (
+        PositionerGridPlugin,
     )
 
-    QPyDesignerCustomWidgetCollection.addCustomWidget(PositionerBoxPlugin())
+    QPyDesignerCustomWidgetCollection.addCustomWidget(PositionerGridPlugin())
 
 
 if __name__ == "__main__":  # pragma: no cover

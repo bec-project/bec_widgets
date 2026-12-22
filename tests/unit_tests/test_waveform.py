@@ -19,7 +19,7 @@ from bec_lib.endpoints import MessageEndpoints
 from bec_lib.scan_history import ScanHistory
 from bec_lib.scan_items import ScanItem
 from pyqtgraph.graphicsItems.DateAxisItem import DateAxisItem
-from qtpy.QtCore import QTimer
+from qtpy.QtCore import Qt, QTimer
 from qtpy.QtWidgets import QApplication, QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox
 
 from bec_widgets.tests.client_mocks import (
@@ -144,6 +144,7 @@ def _fake_bridge_factory(monkeypatch, gated_bytes: int | None = None):
         update_rate=10.0,
         size_limit_bytes=None,
         view_limit_bytes=None,
+        **_options,
     ):
         bridge = _FakeBridge(
             client, sources, scan, owner, update_rate, size_limit_bytes, view_limit_bytes
@@ -1530,7 +1531,7 @@ def test_alignment_panel_updates_when_auto_x_motor_changes(
 
     assert wf._current_x_device == ("samy", "samy")
     assert wf._alignment_positioner_name == "samy"
-    assert wf._alignment_panel.positioner.device == "samy"
+    assert wf._alignment_panel.motor.name == "samy"
 
 
 def test_alignment_panel_disables_without_positioner(qtbot, mocked_client_with_dap):
@@ -1597,40 +1598,25 @@ def test_alignment_panel_uses_existing_dap_curves_and_moves_positioner(
     move_spy.assert_called_once_with(2.5, relative=False)
 
 
-def test_alignment_target_line_toggle_updates_target_value_label(qtbot, mocked_client_with_dap):
+def test_alignment_typed_target_moves_the_line_and_go_moves_the_positioner(
+    qtbot, mocked_client_with_dap
+):
     wf = create_widget(qtbot, Waveform, client=mocked_client_with_dap)
     wf.plot(arg1="bpm4i", dap="GaussianModel")
     wf.x_mode = "samx"
 
     wf.toolbar.components.get_action("alignment_mode").action.trigger()
     _publish_alignment_readback(qtbot, wf, 1.0)
-    wf._alignment_panel.target_toggle.setChecked(True)
+    target = wf._alignment_panel.positioner.target
 
-    assert wf._alignment_controller is not None
-    assert wf._alignment_controller.target_line is not None
-    assert wf._alignment_panel.move_to_target_button.isEnabled() is True
+    with mock.patch.object(wf._alignment_panel.motor.client.scans, "mv") as mv:
+        qtbot.keyClicks(target, "1.25")
+        assert np.isclose(wf._alignment_controller.target_line.value(), 1.25)
+        qtbot.keyClick(target, Qt.Key.Key_Return)
+        mv.assert_not_called()
+        qtbot.mouseClick(wf._alignment_panel.positioner.go, Qt.MouseButton.LeftButton)
 
-    wf._alignment_controller.target_line.setValue(1.5)
-
-    assert "1.500" in wf._alignment_panel.target_toggle.text()
-
-
-def test_alignment_move_to_target_uses_draggable_line_value(qtbot, mocked_client_with_dap):
-    wf = create_widget(qtbot, Waveform, client=mocked_client_with_dap)
-    wf.plot(arg1="bpm4i", dap="GaussianModel")
-    wf.x_mode = "samx"
-
-    wf.toolbar.components.get_action("alignment_mode").action.trigger()
-    _publish_alignment_readback(qtbot, wf, 1.0)
-    wf._alignment_panel.target_toggle.setChecked(True)
-    wf._alignment_controller.target_line.setValue(1.25)
-
-    move_spy = MagicMock()
-    wf.dev["samx"].move = move_spy
-
-    wf._alignment_panel.move_to_target_button.click()
-
-    move_spy.assert_called_once_with(1.25, relative=False)
+    mv.assert_called_once_with(wf.dev["samx"], 1.25, relative=False)
 
 
 def test_alignment_mode_toggle_off_keeps_user_dap_curve(qtbot, mocked_client_with_dap):
@@ -1653,7 +1639,6 @@ def test_alignment_mode_toggle_off_clears_controller_overlays(qtbot, mocked_clie
 
     action = wf.toolbar.components.get_action("alignment_mode").action
     action.trigger()
-    wf._alignment_panel.target_toggle.setChecked(True)
     _publish_alignment_readback(qtbot, wf, 2.0)
 
     assert wf._alignment_controller.marker_line is not None

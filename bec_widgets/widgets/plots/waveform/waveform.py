@@ -829,20 +829,10 @@ class Waveform(PlotBase):
         except (TypeError, ValueError):
             precision = 3
 
-        limits = getattr(self.dev[positioner_name], "limits", None)
-        parsed_limits: tuple[float, float] | None = None
-        if limits is not None and len(limits) == 2:
-            low, high = float(limits[0]), float(limits[1])
-            if low != 0 or high != 0:
-                if low > high:
-                    low, high = high, low
-                parsed_limits = (low, high)
-
         return AlignmentContext(
             visible=self._alignment_panel_visible,
             positioner_name=positioner_name,
             precision=precision,
-            limits=parsed_limits,
             has_dap_curves=bool(self._dap_curves),
             force_readback=force_readback,
         )
@@ -4032,6 +4022,7 @@ class Waveform(PlotBase):
         self.proxy_dap_request.cleanup()
         if self._alignment_controller is not None:
             self._alignment_controller.cleanup()
+            self._alignment_panel.cleanup()
         self.clear_all()
         if self.curve_settings_dialog is not None:
             self.curve_settings_dialog.reject()

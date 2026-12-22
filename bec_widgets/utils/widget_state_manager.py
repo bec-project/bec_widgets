@@ -96,6 +96,23 @@ class WidgetStateManager:
         else:
             logger.warning("No filename or settings provided for saving state.")
 
+    def load_renamed_properties(
+        self, widget: QWidget, settings: QSettings, properties: dict[str, str]
+    ):
+        """
+        Load single properties of a widget that were saved under other names.
+
+        Args:
+            widget(QWidget): The widget to load the properties for.
+            settings(QSettings): The QSettings object to load them from.
+            properties(dict[str, str]): The property to set for each saved name.
+        """
+        settings.beginGroup(self._get_full_widget_name(widget))
+        for saved, name in properties.items():
+            if settings.contains(saved):
+                widget.setProperty(name, settings.value(saved))
+        settings.endGroup()
+
     def _save_widget_state_qsettings(
         self, widget: QWidget, settings: QSettings, recursive: bool = True
     ):

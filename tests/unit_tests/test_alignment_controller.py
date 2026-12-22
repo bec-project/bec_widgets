@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pyqtgraph as pg
@@ -35,53 +35,9 @@ def test_alignment_controller_shows_marker_only_when_visible(qtbot, mocked_clien
 
     assert controller.marker_line is not None
     assert np.isclose(controller.marker_line.value(), 4.2)
-    assert panel.target_toggle.isEnabled() is True
 
     controller.update_context(AlignmentContext(visible=False, positioner_name="samx"))
     assert controller.marker_line is None
-
-
-def test_alignment_controller_target_line_uses_readback_and_limits(qtbot, mocked_client):
-    _, panel, controller = create_alignment_controller(qtbot, mocked_client)
-
-    controller.update_context(
-        AlignmentContext(visible=True, positioner_name="samx", precision=3, limits=(0.0, 2.0))
-    )
-    panel.position_readback_changed.emit(5.0)
-
-    panel.target_toggle.setChecked(True)
-    assert controller.target_line is not None
-    assert np.isclose(controller.target_line.value(), 2.0)
-
-    panel.target_toggle.setChecked(False)
-    assert controller.target_line is None
-
-    controller.update_context(
-        AlignmentContext(visible=True, positioner_name="samx", precision=3, limits=None)
-    )
-    panel.position_readback_changed.emit(5.0)
-    panel.target_toggle.setChecked(True)
-    assert controller.target_line is not None
-    assert np.isclose(controller.target_line.value(), 5.0)
-
-
-def test_alignment_controller_preserves_dragged_target_on_context_refresh(qtbot, mocked_client):
-    _, panel, controller = create_alignment_controller(qtbot, mocked_client)
-
-    controller.update_context(
-        AlignmentContext(visible=True, positioner_name="samx", precision=3, limits=(0.0, 5.0))
-    )
-    panel.position_readback_changed.emit(1.0)
-    panel.target_toggle.setChecked(True)
-    controller.target_line.setValue(3.0)
-
-    controller.update_context(
-        AlignmentContext(visible=True, positioner_name="samx", precision=3, limits=(0.0, 5.0))
-    )
-    panel.position_readback_changed.emit(2.0)
-
-    assert controller.target_line is not None
-    assert np.isclose(controller.target_line.value(), 3.0)
 
 
 def test_alignment_controller_emits_move_request_for_fit_center(qtbot, mocked_client):
@@ -100,7 +56,7 @@ def test_alignment_controller_emits_move_request_for_fit_center(qtbot, mocked_cl
     move_callback.assert_called_once_with(2.5)
 
 
-def test_alignment_controller_requests_autoscale_for_marker_and_target(qtbot, mocked_client):
+def test_alignment_controller_requests_autoscale_for_marker(qtbot, mocked_client):
     _, panel, controller = create_alignment_controller(qtbot, mocked_client)
 
     autoscale_callback = MagicMock()
@@ -108,26 +64,8 @@ def test_alignment_controller_requests_autoscale_for_marker_and_target(qtbot, mo
 
     controller.update_context(AlignmentContext(visible=True, positioner_name="samx", precision=3))
     panel.position_readback_changed.emit(1.0)
-    panel.target_toggle.setChecked(True)
 
-    assert autoscale_callback.call_count >= 2
-
-
-def test_alignment_controller_emits_move_request_for_target(qtbot, mocked_client):
-    _, panel, controller = create_alignment_controller(qtbot, mocked_client)
-
-    move_callback = MagicMock()
-    controller.move_absolute_requested.connect(move_callback)
-
-    controller.update_context(
-        AlignmentContext(visible=True, positioner_name="samx", precision=3, limits=(0.0, 5.0))
-    )
-    panel.position_readback_changed.emit(1.0)
-    panel.target_toggle.setChecked(True)
-    controller.target_line.setValue(1.25)
-    panel.move_to_target_button.click()
-
-    move_callback.assert_called_once_with(1.25)
+    assert autoscale_callback.call_count >= 1
 
 
 def test_alignment_controller_removes_deleted_dap_curve(qtbot, mocked_client):
@@ -146,20 +84,65 @@ def test_alignment_controller_removes_deleted_dap_curve(qtbot, mocked_client):
     assert panel.fit_dialog.enable_actions is False
 
 
-def test_alignment_target_waits_for_readback_after_device_change(qtbot, mocked_client):
+def test_alignment_marker_waits_for_readback_after_device_change(qtbot, mocked_client):
     _, panel, controller = create_alignment_controller(qtbot, mocked_client)
     controller.update_context(AlignmentContext(visible=True, positioner_name="samx"))
-    panel.target_toggle.setChecked(True)
-    assert controller.target_line is None
-    assert not panel.move_to_target_button.isEnabled()
-
     panel.position_readback_changed.emit(2.0)
-    assert controller.target_line.value() == 2.0
-    assert panel.move_to_target_button.isEnabled()
+    assert controller.marker_line.value() == 2.0
 
     controller.update_context(AlignmentContext(visible=True, positioner_name="samy"))
     assert controller.marker_line is None
+    panel.position_readback_changed.emit(4.0)
+    assert controller.marker_line.value() == 4.0
+
+
+def test_target_line_starts_at_the_readback_and_follows_the_device(qtbot, mocked_client):
+    _, panel, controller = create_alignment_controller(qtbot, mocked_client)
+    controller.update_context(AlignmentContext(visible=True, positioner_name="samx"))
     assert controller.target_line is None
-    assert not panel.move_to_target_button.isEnabled()
+
+    panel.position_readback_changed.emit(2.0)
+    assert controller.target_line.value() == 2.0
+    panel.position_readback_changed.emit(3.0)
+    assert controller.target_line.value() == 2.0
+
+    controller.update_context(AlignmentContext(visible=True, positioner_name="samy"))
+    assert controller.target_line is None
     panel.position_readback_changed.emit(4.0)
     assert controller.target_line.value() == 4.0
+
+    controller.update_context(AlignmentContext(visible=False, positioner_name="samy"))
+    assert controller.target_line is None
+
+
+def test_target_line_follows_new_limits(qtbot, mocked_client):
+    _, panel, controller = create_alignment_controller(qtbot, mocked_client)
+    controller.update_context(AlignmentContext(visible=True, positioner_name="samx", precision=3))
+    panel.position_readback_changed.emit(2.0)
+    for limits, value in (((-500, 500), 400.0), ((-3, 3), 3.0), (None, 400.0)):
+        with patch.object(panel.motor.device, "_limits", limits):
+            panel.motor._refresh_config()
+        controller.target_line.setValue(400.0)
+        assert controller.target_line.value() == value
+
+
+def test_dragging_the_target_line_fills_the_target_field(qtbot, mocked_client):
+    _, panel, controller = create_alignment_controller(qtbot, mocked_client)
+    controller.update_context(AlignmentContext(visible=True, positioner_name="samx"))
+    panel.position_readback_changed.emit(1.0)
+
+    controller.target_line.setValue(1.5)
+    assert panel.positioner.target.text() == ""
+    controller.target_line.sigDragged.emit(controller.target_line)
+
+    assert panel.positioner.target.text() == panel.motor.fmt(1.5)
+
+
+def test_typing_a_target_moves_the_target_line(qtbot, mocked_client):
+    _, panel, controller = create_alignment_controller(qtbot, mocked_client)
+    controller.update_context(AlignmentContext(visible=True, positioner_name="samx"))
+    panel.position_readback_changed.emit(1.0)
+
+    qtbot.keyClicks(panel.positioner.target, "2.5")
+
+    assert controller.target_line.value() == 2.5

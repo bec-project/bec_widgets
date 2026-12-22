@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import shiboken6
 from bec_material_icons import material_icon
-from qtpy.QtCore import QSettings, Qt, QTimer
+from qtpy.QtCore import QSettings, QSize, Qt, QTimer
 from qtpy.QtGui import QIcon, QPixmap
 from qtpy.QtWidgets import QApplication, QDialog, QMessageBox, QSplitter, QToolButton, QWidget
 
@@ -47,6 +47,7 @@ from bec_widgets.widgets.containers.dock_area.settings.dialogs import (
 )
 from bec_widgets.widgets.containers.dock_area.settings.workspace_manager import WorkSpaceManager
 from bec_widgets.widgets.containers.qt_ads import CDockAreaWidget
+from bec_widgets.widgets.control.device_control.positioner_grid import PositionerGrid
 from bec_widgets.widgets.plots.waveform.waveform import Waveform
 
 
@@ -1132,7 +1133,7 @@ class TestToolbarFunctionality:
 
     def test_toolbar_device_actions(self, advanced_dock_area):
         """Test device toolbar actions trigger widget creation."""
-        device_actions = ["scan_control", "positioner_box"]
+        device_actions = ["scan_control", "positioner_grid", "positioner_box_2D"]
 
         for action_name in device_actions:
             with patch.object(advanced_dock_area, "new") as mock_new:
@@ -2316,6 +2317,55 @@ class TestWorkspaceProfileOperations:
         widget_map = advanced_dock_area.widget_map()
         assert "test_widget" in widget_map
 
+    @pytest.mark.parametrize(
+        "old_class, saved, devices",
+        [
+            ("PositionerBox", {"device": "samx"}, ["samx"]),
+            ("PositionerBox", {"device": ""}, []),
+            ("PositionerBox", {"device": "no_such_device"}, []),
+            ("PositionerControlLine", {"device": "samy"}, ["samy"]),
+            ("PositionerGroup", {"devices_list": "samx samy"}, ["samx", "samy"]),
+            ("PositionerGroup", {"devices_list": "samx no_such_device"}, ["samx"]),
+        ],
+    )
+    def test_load_profile_opens_replaced_positioner_boxes_as_grid(
+        self, advanced_dock_area, temp_profile_dir, qtbot, old_class, saved, devices
+    ):
+        """A profile saved with a positioner box of before opens a grid with its device."""
+        area = advanced_dock_area
+        area.new("PositionerGrid", object_name="PositionerBox")
+        area.new("RingProgressBar", object_name="Ring")
+        area.save_profile("with_old_box", show_dialog=False)
+        settings = profile_helper(area).open_runtime("with_old_box")
+        group = next(k for k in settings.allKeys() if k.endswith(".PositionerBox/devices_list"))
+        group = group.removesuffix("/devices_list")
+        settings.remove(f"{group}/devices_list")
+        settings.remove(f"{group}/enable_toolbar")
+        settings.setValue(f"{group}/minimumSize", QSize(226, 234))
+        for name, value in saved.items():
+            settings.setValue(f"{group}/{name}", value)
+        items = read_manifest(settings)
+        index = next(i for i, d in enumerate(items, 1) if d["object_name"] == "PositionerBox")
+        settings.setValue(f"{SETTINGS_KEYS['manifest']}/{index}/widget_class", old_class)
+        settings.sync()
+
+        area.load_profile("with_old_box")
+
+        widgets = area.widget_map()
+        assert set(widgets) == {"PositionerBox", "Ring"}
+        grid = widgets["PositionerBox"]
+        assert isinstance(grid, PositionerGrid)
+        assert grid.positioners() == devices
+        assert grid.enable_toolbar
+        assert grid.minimumSize() == QSize(0, 0)
+
+        # saved again, the profile is one of the grid
+        area.save_profile("with_old_box", show_dialog=False)
+        settings = profile_helper(area).open_runtime("with_old_box")
+        assert "PositionerGrid" in {d["widget_class"] for d in read_manifest(settings)}
+        area.load_profile("with_old_box")
+        assert area.widget_map()["PositionerBox"].positioners() == devices
+
     def test_load_profile_default_does_not_restore_baseline(self, advanced_dock_area):
         """Regular profile loading should not restore the runtime copy."""
         profile_name = "load_without_baseline_restore"
@@ -2777,7 +2827,7 @@ class TestFlatToolbarActions:
 
     def test_flat_device_actions_created(self, advanced_dock_area):
         """Test that flat device actions are created."""
-        device_actions = ["flat_scan_control", "flat_positioner_box"]
+        device_actions = ["flat_scan_control", "flat_positioner_grid"]
 
         for action_name in device_actions:
             assert advanced_dock_area.toolbar.components.exists(action_name)
@@ -2819,7 +2869,7 @@ class TestFlatToolbarActions:
         """Test flat device actions trigger widget creation."""
         device_action_mapping = {
             "flat_scan_control": "ScanControl",
-            "flat_positioner_box": "PositionerBox",
+            "flat_positioner_grid": "PositionerGrid",
         }
 
         for action_name, widget_type in device_action_mapping.items():

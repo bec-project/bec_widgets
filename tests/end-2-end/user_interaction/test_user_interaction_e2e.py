@@ -344,20 +344,23 @@ def test_widgets_e2e_positioner_indicator(
 
 
 @pytest.mark.timeout(PYTEST_TIMEOUT)
-def test_widgets_e2e_positioner_box(qtbot, connected_client_gui_obj, random_generator_from_seed):
-    """Test the PositionerBox widget."""
+def test_widgets_e2e_positioner_grid(qtbot, connected_client_gui_obj, random_generator_from_seed):
+    """Test the PositionerGrid widget."""
     gui = connected_client_gui_obj
     bec = gui._client
     # Create dock_area and widget
-    widget = create_widget(qtbot, gui, gui.available_widgets.PositionerBox)
-    widget: client.PositionerBox
+    widget = create_widget(qtbot, gui, gui.available_widgets.PositionerGrid)
+    widget: client.PositionerGrid
 
     # Test rpc calls
     dev = bec.device_manager.devices
     scans = bec.scans
-    # No rpc calls to check so far
-    widget.set_positioner(dev.samx)
-    widget.set_positioner(dev.samy.name)
+    widget.set_positioners(["samx", "samy"])
+    widget.add_positioner("samz")
+    widget.remove_positioner("samx")
+    assert widget.positioners() == ["samy", "samz"]
+    widget.enable_toolbar = False
+    assert widget.enable_toolbar is False
 
     scans.mv(dev.samy, -3, relative=False).wait()
 
@@ -383,30 +386,6 @@ def test_widgets_e2e_positioner_box_2d(qtbot, connected_client_gui_obj, random_g
 
     # Try moving the motors
     scans.mv(dev.samx, 3, relative=False).wait()
-    scans.mv(dev.samy, -3, relative=False).wait()
-
-    # Test removing the widget, or leaving it open for the next test
-    maybe_remove_dock_area(qtbot, gui=gui, random_int_gen=random_generator_from_seed)
-
-
-@pytest.mark.timeout(PYTEST_TIMEOUT)
-def test_widgets_e2e_positioner_control_line(
-    qtbot, connected_client_gui_obj, random_generator_from_seed
-):
-    """Test the positioner control line widget"""
-    gui = connected_client_gui_obj
-    bec = gui._client
-    # Create dock_area and widget
-    widget = create_widget(qtbot, gui, gui.available_widgets.PositionerControlLine)
-    widget: client.PositionerControlLine
-
-    # Test rpc calls
-    dev = bec.device_manager.devices
-    scans = bec.scans
-    # Set positioner
-    widget.set_positioner(dev.samx)
-    scans.mv(dev.samx, 3, relative=False).wait()
-    widget.set_positioner(dev.samy.name)
     scans.mv(dev.samy, -3, relative=False).wait()
 
     # Test removing the widget, or leaving it open for the next test

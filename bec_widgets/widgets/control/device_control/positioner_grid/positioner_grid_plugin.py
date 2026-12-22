@@ -5,19 +5,19 @@ from qtpy.QtDesigner import QDesignerCustomWidgetInterface
 from qtpy.QtWidgets import QWidget
 
 from bec_widgets.utils.bec_designer import designer_material_icon
-from bec_widgets.widgets.control.device_control.positioner_box.positioner_control_line.positioner_control_line import (
-    PositionerControlLine,
+from bec_widgets.widgets.control.device_control.positioner_grid.positioner_grid import (
+    PositionerGrid,
 )
 
 DOM_XML = """
 <ui language='c++'>
-    <widget class='PositionerControlLine' name='positioner_control_line'>
+    <widget class='PositionerGrid' name='positioner_grid'>
     </widget>
 </ui>
 """
 
 
-class PositionerControlLinePlugin(QDesignerCustomWidgetInterface):  # pragma: no cover
+class PositionerGridPlugin(QDesignerCustomWidgetInterface):  # pragma: no cover
     def __init__(self):
         super().__init__()
         self._form_editor = None
@@ -25,20 +25,20 @@ class PositionerControlLinePlugin(QDesignerCustomWidgetInterface):  # pragma: no
     def createWidget(self, parent):
         if parent is None:
             return QWidget()
-        t = PositionerControlLine(parent)
+        t = PositionerGrid(parent)
         return t
 
     def domXml(self):
         return DOM_XML
 
     def group(self):
-        return "BEC Device Control"
+        return ""
 
     def icon(self):
-        return designer_material_icon(PositionerControlLine.ICON_NAME)
+        return designer_material_icon(PositionerGrid.ICON_NAME)
 
     def includeFile(self):
-        return "positioner_control_line"
+        return "positioner_grid"
 
     def initialize(self, form_editor):
         self._form_editor = form_editor
@@ -50,10 +50,10 @@ class PositionerControlLinePlugin(QDesignerCustomWidgetInterface):  # pragma: no
         return self._form_editor is not None
 
     def name(self):
-        return "PositionerControlLine"
+        return "PositionerGrid"
 
     def toolTip(self):
-        return "A widget that controls a single device."
+        return ""
 
     def whatsThis(self):
         return self.toolTip()

@@ -55,21 +55,13 @@ designer_plugins = {
         "bec_widgets.widgets.control.device_control.position_indicator.position_indicator",
         "PositionIndicator",
     ),
-    "PositionerBox": (
-        "bec_widgets.widgets.control.device_control.positioner_box.positioner_box.positioner_box",
-        "PositionerBox",
-    ),
     "PositionerBox2D": (
         "bec_widgets.widgets.control.device_control.positioner_box.positioner_box_2d.positioner_box_2d",
         "PositionerBox2D",
     ),
-    "PositionerControlLine": (
-        "bec_widgets.widgets.control.device_control.positioner_box.positioner_control_line.positioner_control_line",
-        "PositionerControlLine",
-    ),
-    "PositionerGroup": (
-        "bec_widgets.widgets.control.device_control.positioner_group.positioner_group",
-        "PositionerGroup",
+    "PositionerGrid": (
+        "bec_widgets.widgets.control.device_control.positioner_grid.positioner_grid",
+        "PositionerGrid",
     ),
     "ResetButton": ("bec_widgets.widgets.control.buttons.button_reset.button_reset", "ResetButton"),
     "ResumeButton": (
@@ -139,10 +131,8 @@ widget_icons = {
     "MultiWaveform": "ssid_chart",
     "PdfViewerWidget": "picture_as_pdf",
     "PositionIndicator": "horizontal_distribute",
-    "PositionerBox": "switch_right",
     "PositionerBox2D": "switch_right",
-    "PositionerControlLine": "switch_left",
-    "PositionerGroup": "grid_view",
+    "PositionerGrid": "grid_view",
     "ResetButton": "restart_alt",
     "ResumeButton": "resume",
     "RingProgressBar": "track_changes",

@@ -53,9 +53,7 @@ def test_launch_window_initialization(bec_launch_window):
 
 def test_launch_window_launch_ui_file(bec_launch_window):
     # Mock the file dialog to return a specific UI file path
-    ui_file_path = os.path.join(
-        base_path, "widgets/control/device_control/positioner_box/positioner_box/positioner_box.ui"
-    )
+    ui_file_path = os.path.join(base_path, "widgets/dap/lmfit_dialog/lmfit_dialog_vertical.ui")
     bec_launch_window._open_custom_ui_file = lambda: ui_file_path
 
     # Call the method to launch the custom UI file
@@ -64,8 +62,8 @@ def test_launch_window_launch_ui_file(bec_launch_window):
     assert isinstance(res, BECMainWindow)
 
     # Check if the custom UI file was launched correctly
-    assert res.object_name == "positioner_box"
-    assert res.windowTitle() == "BEC - positioner_box"
+    assert res.object_name == "lmfit_dialog_vertical"
+    assert res.windowTitle() == "BEC - lmfit_dialog_vertical"
 
     # We need to manually close the launched window as it is not registered with qtbot.
     # In real usage, the GUIServer would handle this in the sigint handler in case of a ctrl-c initiated shutdown.
