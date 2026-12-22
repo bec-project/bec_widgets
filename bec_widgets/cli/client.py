@@ -4943,7 +4943,7 @@ class PositionerBox(RPCBase):
 
 
 class PositionerBox2D(RPCBase):
-    """Simple Widget to control two positioners in box form"""
+    """Two positioners, one per axis, moved with an arrow pad."""
 
     _IMPORT_MODULE = "bec_widgets.widgets.control.device_control.positioner_box.positioner_box_2d.positioner_box_2d"
 
