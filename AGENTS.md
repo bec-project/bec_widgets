@@ -209,7 +209,7 @@ CI also relies on `pytest-xvfb` when `xvfb` is available.
 
 ## Style And Change Hygiene
 
-- Python 3.11+, 4-space indentation, 100-character line limit
+- Python 3.12+, 4-space indentation, 100-character line limit
 - run `ruff format` and `ruff check --fix` (import sorting) on changed files or the affected package
 - use `f`-strings instead of `%` formatting or `str.format()`
 - use `pathlib` instead of manual path-string manipulation
@@ -230,7 +230,7 @@ Pylint runs in CI. Do not introduce new warnings.
 
 Requires:
 
-- Python 3.11+
+- Python 3.12+
 - Qt6 through the pinned `PySide6` dependency
 - BEC services and Redis only when validating against a live deployment or running e2e tests
 
@@ -238,7 +238,7 @@ Install this repository editable from the checkout you are actively using. If yo
 clone or git worktree, reinstall from that location so the environment does not silently point at a
 different checkout.
 
-CI currently tests Python 3.11, 3.12, 3.13, and 3.14.
+CI currently tests Python 3.12, 3.13, and 3.14, with 3.13 as the default.
 
 ## Platform Notes
 
