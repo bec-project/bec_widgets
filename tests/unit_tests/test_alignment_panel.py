@@ -1,30 +1,24 @@
 from unittest.mock import MagicMock
 
+from bec_lib.endpoints import MessageEndpoints
+from bec_lib.messages import DeviceMessage
+from qtpy.QtCore import Qt
+
 from bec_widgets.tests.client_mocks import mocked_client
+from bec_widgets.widgets.control.device_control.positioner_grid.parts import PositionerCombo
 from bec_widgets.widgets.plots.waveform.utils.alignment_panel import WaveformAlignmentPanel
 
 from .conftest import create_widget
 
 
-def test_alignment_panel_forwards_position_and_target_signals(qtbot, mocked_client):
+def test_alignment_panel_forwards_position(qtbot, mocked_client):
     panel = create_widget(qtbot, WaveformAlignmentPanel, client=mocked_client)
 
     position_callback = MagicMock()
-    target_toggle_callback = MagicMock()
-    target_move_callback = MagicMock()
-
     panel.position_readback_changed.connect(position_callback)
-    panel.target_toggled.connect(target_toggle_callback)
-    panel.target_move_requested.connect(target_move_callback)
-
-    panel.positioner.position_update.emit(1.25)
-    panel.target_toggle.setChecked(True)
-    panel.move_to_target_button.setEnabled(True)
-    panel.move_to_target_button.click()
+    panel.motor.position_update.emit(1.25)
 
     position_callback.assert_called_once_with(1.25)
-    target_toggle_callback.assert_called_once_with(True)
-    target_move_callback.assert_called_once_with()
 
 
 def test_alignment_panel_emits_only_center_fit_actions(qtbot, mocked_client):
@@ -43,9 +37,37 @@ def test_alignment_panel_emits_only_center_fit_actions(qtbot, mocked_client):
 def test_alignment_panel_clear_closes_positioner_subscription(qtbot, mocked_client):
     panel = create_widget(qtbot, WaveformAlignmentPanel, client=mocked_client)
     panel.set_positioner_device("samx")
-    subscription = next(iter(panel.positioner._readback_subscriptions.values()))
+    subscription = panel.motor._subscription
+    assert panel.positioner.target.isEnabled()
     panel.set_positioner_device(None)
-    assert panel.positioner.device == ""
+    assert panel.motor.name == ""
     assert subscription.closed
-    assert not panel.positioner._readback_subscriptions
-    assert panel.positioner.ui.readback.text() == "__"
+    assert panel.motor._subscription is None
+    assert panel.positioner.readback.text() == "–"
+    assert not panel.positioner.target.isEnabled()
+
+
+def test_alignment_panel_name_does_not_change_the_device(qtbot, mocked_client):
+    panel = create_widget(qtbot, WaveformAlignmentPanel, client=mocked_client)
+    panel.set_positioner_device("samx")
+    panel.show()
+    qtbot.waitExposed(panel)
+    qtbot.mouseDClick(panel.positioner.name, Qt.MouseButton.LeftButton)
+    assert panel.motor.name == "samx"
+    assert not panel.findChildren(PositionerCombo)
+
+
+def test_alignment_panel_reports_the_position_of_a_new_device(qtbot, mocked_client):
+    panel = create_widget(qtbot, WaveformAlignmentPanel, client=mocked_client)
+    positions = []
+    panel.position_readback_changed.connect(positions.append)
+    for name, value in (("samx", 1.5), ("samy", 2.5)):
+        mocked_client.connector.set_and_publish(
+            MessageEndpoints.device_readback(name), DeviceMessage(signals={name: {"value": value}})
+        )
+        panel.set_positioner_device(name)
+        qtbot.waitUntil(lambda: value in positions)
+    panel.force_positioner_readback()
+    assert positions[-1] == 2.5
+    panel.cleanup()
+    assert panel.motor._subscription is None

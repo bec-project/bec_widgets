@@ -18,8 +18,7 @@ class AlignmentContext:
     Attributes:
         visible: Whether alignment mode is currently visible.
         positioner_name: Name of the resolved x-axis positioner, if available.
-        precision: Decimal precision to use for readback and target labels.
-        limits: Optional positioner limits for the draggable target line.
+        precision: Decimal precision to use for the readback label.
         has_dap_curves: Whether the waveform currently contains any DAP curves.
         force_readback: Whether the embedded positioner should refresh its readback immediately.
     """
@@ -27,7 +26,6 @@ class AlignmentContext:
     visible: bool
     positioner_name: str | None
     precision: int = 3
-    limits: tuple[float, float] | None = None
     has_dap_curves: bool = False
     force_readback: bool = False
 
@@ -46,14 +44,13 @@ class WaveformAlignmentController(QObject):
         self._visible = False
         self._positioner_name: str | None = None
         self._precision = 3
-        self._limits: tuple[float, float] | None = None
         self._readback: float | None = None
         self._marker_line: pg.InfiniteLine | None = None
         self._target_line: pg.InfiniteLine | None = None
 
         self._panel.position_readback_changed.connect(self.update_position)
-        self._panel.target_toggled.connect(self._on_target_toggled)
-        self._panel.target_move_requested.connect(self._on_target_move_requested)
+        self._panel.target_edited.connect(self._on_target_edited)
+        self._panel.target_limits_changed.connect(self._apply_target_limits)
         self._panel.fit_selection_changed.connect(self._on_fit_selection_changed)
         self._panel.fit_center_requested.connect(self._on_fit_center_requested)
 
@@ -64,7 +61,7 @@ class WaveformAlignmentController(QObject):
 
     @property
     def target_line(self) -> pg.InfiniteLine | None:
-        """Return the draggable target indicator line, if it exists."""
+        """Return the draggable target line, if it exists."""
         return self._target_line
 
     def update_context(self, context: AlignmentContext):
@@ -77,7 +74,6 @@ class WaveformAlignmentController(QObject):
         self._visible = context.visible
         self._positioner_name = context.positioner_name
         self._precision = context.precision
-        self._limits = context.limits
         if previous_name != context.positioner_name:
             self._readback = None
 
@@ -88,29 +84,19 @@ class WaveformAlignmentController(QObject):
         if context.positioner_name is None or not context.visible:
             self.clear()
             self._refresh_fit_actions()
-            self._refresh_target_controls()
             return
 
         if previous_name != context.positioner_name:
             self._clear_marker()
-            if self._panel.target_active:
-                self._clear_target_line()
+            self._clear_target_line()
 
         if self._readback is not None:
             self.update_position(self._readback)
-
-        if self._panel.target_active:
-            if previous_name != context.positioner_name or self._target_line is None:
-                self._show_target_line()
-            else:
-                self._refresh_target_line_metadata()
-                self._on_target_line_changed()
 
         if context.force_readback or previous_name != context.positioner_name:
             self._panel.force_positioner_readback()
 
         self._refresh_fit_actions()
-        self._refresh_target_controls()
 
     @SafeSlot(float)
     def update_position(self, position: float):
@@ -122,6 +108,7 @@ class WaveformAlignmentController(QObject):
         self._readback = float(position)
         if not self._visible or self._positioner_name is None:
             self._clear_marker()
+            self._clear_target_line()
             return
 
         self._ensure_marker()
@@ -129,9 +116,8 @@ class WaveformAlignmentController(QObject):
         self._marker_line.label.setText(
             f"{self._positioner_name}: {self._readback:.{self._precision}f}"
         )
-        if self._panel.target_active and self._target_line is None:
-            self._show_target_line()
-            self._refresh_target_controls()
+        if self._target_line is None:
+            self._show_target_line(self._readback)
         self.autoscale_requested.emit()
 
     @SafeSlot(dict, dict)
@@ -157,7 +143,7 @@ class WaveformAlignmentController(QObject):
         self._refresh_fit_actions()
 
     def clear(self):
-        """Remove alignment overlay items from the plot and reset target state."""
+        """Remove alignment overlay items from the plot."""
         self._clear_marker()
         self._clear_target_line()
 
@@ -174,8 +160,8 @@ class WaveformAlignmentController(QObject):
     def _disconnect_panel_signals(self):
         signal_pairs = [
             (self._panel.position_readback_changed, self.update_position),
-            (self._panel.target_toggled, self._on_target_toggled),
-            (self._panel.target_move_requested, self._on_target_move_requested),
+            (self._panel.target_edited, self._on_target_edited),
+            (self._panel.target_limits_changed, self._apply_target_limits),
             (self._panel.fit_selection_changed, self._on_fit_selection_changed),
             (self._panel.fit_center_requested, self._on_fit_center_requested),
         ]
@@ -203,13 +189,6 @@ class WaveformAlignmentController(QObject):
             self._visible and self._positioner_name is not None and self._selected_fit_has_center()
         )
 
-    def _refresh_target_controls(self):
-        has_positioner = self._visible and self._positioner_name is not None
-        self._panel.set_target_enabled(has_positioner)
-        self._panel.set_target_move_enabled(has_positioner and self._target_line is not None)
-        if self._target_line is None:
-            self._panel.set_target_value(None)
-
     def _ensure_marker(self):
         if self._marker_line is not None:
             return
@@ -232,59 +211,52 @@ class WaveformAlignmentController(QObject):
         self._plot_item.removeItem(self._marker_line)
         self._marker_line = None
 
-    def _show_target_line(self):
-        if not self._visible or self._positioner_name is None or self._readback is None:
-            return
-
-        if self._target_line is None:
-            accent_colors = get_accent_colors()
-            label = f"{self._positioner_name} target={{value:0.{self._precision}f}}"
-            self._target_line = pg.InfiniteLine(
-                movable=True,
-                angle=90,
-                pen=pg.mkPen(accent_colors.default, width=2, style=Qt.PenStyle.DashLine),
-                hoverPen=pg.mkPen(accent_colors.success, width=2),
-                label=label,
-                labelOpts={"movable": True, "color": accent_colors.default},
-            )
-            self._target_line.sigPositionChanged.connect(self._on_target_line_changed)
-            self._apply_target_style()
-            self._plot_item.addItem(self._target_line)
-        self._refresh_target_line_metadata()
-
-        value = self._readback
-        if self._limits is not None:
-            value = min(max(value, self._limits[0]), self._limits[1])
-        self._target_line.setValue(value)
-        self._on_target_line_changed()
-        self.autoscale_requested.emit()
-
-    def _refresh_target_line_metadata(self):
-        if self._target_line is None or self._positioner_name is None:
-            return
-        self._apply_target_style()
-        self._target_line.label.setFormat(
-            f"{self._positioner_name} target={{value:0.{self._precision}f}}"
+    def _show_target_line(self, value: float):
+        # the dashed line is the next target: drag it or type in the field, Go moves there
+        self._target_line = pg.InfiniteLine(
+            angle=90,
+            movable=True,
+            label="target {value:0.%df}" % self._precision,
+            labelOpts={"position": 0.88, "movable": True},
         )
-        if self._limits is not None:
-            self._target_line.setBounds(list(self._limits))
-        else:
-            self._target_line.setBounds((None, None))
-        if self._limits is not None:
-            current_value = float(self._target_line.value())
-            clamped_value = min(max(current_value, self._limits[0]), self._limits[1])
-            if clamped_value != current_value:
-                self._target_line.setValue(clamped_value)
+        self._apply_target_limits()
+        self._target_line.setValue(value)
+        self._target_line.sigDragged.connect(self._on_target_dragged)
+        self._apply_target_style()
+        self._plot_item.addItem(self._target_line)
+
+    @SafeSlot()
+    def _apply_target_limits(self):
+        if self._target_line is not None:
+            self._target_line.setBounds(list(self._panel.target_limits or (None, None)))
 
     def _clear_target_line(self):
+        if self._target_line is None:
+            return
+        self._target_line.sigDragged.disconnect(self._on_target_dragged)
+        self._plot_item.removeItem(self._target_line)
+        self._target_line = None
+
+    def _apply_target_style(self):
+        if self._target_line is None:
+            return
+        accent_colors = get_accent_colors()
+        self._target_line.setPen(
+            pg.mkPen(accent_colors.default, width=2, style=Qt.PenStyle.DashLine)
+        )
+        self._target_line.setHoverPen(pg.mkPen(accent_colors.success, width=2))
+        self._target_line.label.setColor(accent_colors.default)
+        self._target_line.label.fill = pg.mkBrush(self._label_fill_color())
+
+    @SafeSlot(object)
+    def _on_target_dragged(self, line: pg.InfiniteLine):
+        self._panel.set_target_text(float(line.value()))
+
+    @SafeSlot(float)
+    def _on_target_edited(self, value: float):
         if self._target_line is not None:
-            try:
-                self._target_line.sigPositionChanged.disconnect(self._on_target_line_changed)
-            except (RuntimeError, TypeError):
-                pass
-            self._plot_item.removeItem(self._target_line)
-            self._target_line = None
-        self._panel.set_target_value(None)
+            self._target_line.setValue(value)
+            self.autoscale_requested.emit()
 
     def _apply_marker_style(self):
         if self._marker_line is None:
@@ -297,45 +269,11 @@ class WaveformAlignmentController(QObject):
         self._marker_line.label.setColor(warning)
         self._marker_line.label.fill = pg.mkBrush(self._label_fill_color())
 
-    def _apply_target_style(self):
-        if self._target_line is None:
-            return
-
-        accent_colors = get_accent_colors()
-        default = accent_colors.default
-        success = accent_colors.success
-
-        self._target_line.setPen(pg.mkPen(default, width=2, style=Qt.PenStyle.DashLine))
-        self._target_line.setHoverPen(pg.mkPen(success, width=2))
-        self._target_line.label.setColor(default)
-        self._target_line.label.fill = pg.mkBrush(self._label_fill_color())
-
     @staticmethod
     def _label_fill_color() -> QColor:
         if get_theme_name() == "light":
             return QColor(244, 244, 244, 228)
         return QColor(48, 48, 48, 210)
-
-    @SafeSlot(bool)
-    def _on_target_toggled(self, checked: bool):
-        if checked:
-            self._show_target_line()
-        else:
-            self._clear_target_line()
-        self._refresh_target_controls()
-
-    @SafeSlot(object)
-    def _on_target_line_changed(self, _line=None):
-        if self._target_line is None:
-            return
-        self._panel.set_target_value(float(self._target_line.value()), precision=self._precision)
-        self._refresh_target_controls()
-        self.autoscale_requested.emit()
-
-    @SafeSlot()
-    def _on_target_move_requested(self):
-        if self._visible and self._positioner_name is not None and self._target_line is not None:
-            self.move_absolute_requested.emit(float(self._target_line.value()))
 
     @SafeSlot(str)
     def _on_fit_selection_changed(self, _curve_id: str):
