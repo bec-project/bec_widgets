@@ -41,6 +41,7 @@ from bec_widgets.utils.toolbars.toolbar import ModularToolBar
 from bec_widgets.utils.widget_state_manager import WidgetStateManager
 from bec_widgets.widgets.containers.dock_area.basic_dock_area import DockAreaWidget
 from bec_widgets.widgets.containers.dock_area.profile_utils import (
+    REPLACED_WIDGETS,
     SETTINGS_KEYS,
     baseline_profile_candidates,
     delete_profile_files,
@@ -368,7 +369,11 @@ class BECDockArea(DockAreaWidget):
         }
         device_actions = {
             "scan_control": (widget_icons["ScanControl"], "Scan Control", "ScanControl"),
-            "positioner_box": (widget_icons["PositionerBox"], "Device Box", "PositionerBox"),
+            "positioner_grid": (
+                widget_icons["PositionerGrid"],
+                "Positioner Grid",
+                "PositionerGrid",
+            ),
             "positioner_box_2D": (
                 widget_icons["PositionerBox2D"],
                 "Device 2D Box",
@@ -942,12 +947,18 @@ class BECDockArea(DockAreaWidget):
         self.delete_all()
 
         # Rebuild widgets and restore states
+        replaced: list[tuple[QWidget, dict[str, str]]] = []
         for item in read_manifest(settings):
             obj_name = item["object_name"]
             widget_class = item["widget_class"]
             if obj_name not in self.widget_map():
+                widget_class, properties = REPLACED_WIDGETS.get(widget_class, (widget_class, None))
                 w = widget_handler.create_widget(widget_type=widget_class, parent=self)
                 w.setObjectName(obj_name)
+                if properties is not None:
+                    # the rest of the old state (e.g. its size limits) does not fit the new widget
+                    w.setProperty("skip_settings", True)
+                    replaced.append((w, properties))
                 floating_state = None
                 if item.get("floating"):
                     floating_state = {
@@ -967,6 +978,9 @@ class BECDockArea(DockAreaWidget):
 
         self.load_from_settings(settings, keys=PROFILE_STATE_KEYS)
         self.state_manager.load_state(settings=settings)
+        for w, properties in replaced:
+            w.setProperty("skip_settings", False)
+            self.state_manager.load_renamed_properties(w, settings, properties)
         self._set_editable(self._editable)
 
         self._finalize_profile_change(name, namespace)

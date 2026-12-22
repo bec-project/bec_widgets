@@ -778,6 +778,15 @@ def write_manifest(settings: QSettings, docks: list[CDockWidget]) -> None:
     settings.endArray()
 
 
+#: Widgets of older profiles that another widget replaced: the class that opens in their place and
+#: which of its properties take over the saved ones.
+REPLACED_WIDGETS: dict[str, tuple[str, dict[str, str]]] = {
+    "PositionerBox": ("PositionerGrid", {"device": "devices_list"}),
+    "PositionerControlLine": ("PositionerGrid", {"device": "devices_list"}),
+    "PositionerGroup": ("PositionerGrid", {"devices_list": "devices_list"}),
+}
+
+
 def read_manifest(settings: QSettings) -> list[dict]:
     """
     Read the manifest of dock widgets from settings.

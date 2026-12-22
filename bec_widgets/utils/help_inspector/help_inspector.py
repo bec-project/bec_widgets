@@ -198,7 +198,7 @@ if __name__ == "__main__":
 
     from bec_qthemes import apply_theme
 
-    from bec_widgets.widgets.control.device_control.positioner_box import PositionerBox
+    from bec_widgets.widgets.control.device_control.positioner_grid import PositionerGrid
     from bec_widgets.widgets.utility.visual.dark_mode_button.dark_mode_button import DarkModeButton
 
     app = QtWidgets.QApplication(sys.argv)
@@ -221,7 +221,7 @@ if __name__ == "__main__":
     test_line_edit.setToolTip("This is a test line edit.")
     test_label = QtWidgets.QLabel("Test Label")
     test_label.setToolTip("")
-    box = PositionerBox()
+    box = PositionerGrid()
 
     layout_1 = QtWidgets.QHBoxLayout()
     layout_1.addWidget(test_button)

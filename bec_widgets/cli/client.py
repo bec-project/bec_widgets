@@ -44,11 +44,8 @@ _Widgets = {
     "MultiWaveform": "MultiWaveform",
     "PdfViewerWidget": "PdfViewerWidget",
     "PositionIndicator": "PositionIndicator",
-    "PositionerBox": "PositionerBox",
     "PositionerBox2D": "PositionerBox2D",
-    "PositionerControlLine": "PositionerControlLine",
     "PositionerGrid": "PositionerGrid",
-    "PositionerGroup": "PositionerGroup",
     "ResumeButton": "ResumeButton",
     "RingProgressBar": "RingProgressBar",
     "SBBMonitor": "SBBMonitor",
@@ -4906,42 +4903,6 @@ class PositionIndicator(RPCBase):
         """
 
 
-class PositionerBox(RPCBase):
-    """Simple Widget to control a positioner in box form"""
-
-    _IMPORT_MODULE = (
-        "bec_widgets.widgets.control.device_control.positioner_box.positioner_box.positioner_box"
-    )
-
-    @rpc_call
-    def set_positioner(self, positioner: "str | Positioner"):
-        """
-        Set the device
-
-        Args:
-            positioner (Positioner | str) : Positioner to set, accepts str or the device
-        """
-
-    @rpc_call
-    def attach(self):
-        """
-        None
-        """
-
-    @rpc_call
-    def detach(self):
-        """
-        Detach the widget from its parent dock widget (if widget is in the dock), making it a floating widget.
-        """
-
-    @rpc_timeout(None)
-    @rpc_call
-    def screenshot(self, file_name: "str | None" = None):
-        """
-        Take a screenshot of the dock area and save it to a file.
-        """
-
-
 class PositionerBox2D(RPCBase):
     """Two positioners, one per axis, moved with an arrow pad."""
 
@@ -5010,40 +4971,6 @@ class PositionerBox2D(RPCBase):
     def enable_controls_ver(self) -> "bool":
         """
         Persisted switch for vertical control buttons (tweak/step).
-        """
-
-
-class PositionerControlLine(RPCBase):
-    """A widget that controls a single device."""
-
-    _IMPORT_MODULE = "bec_widgets.widgets.control.device_control.positioner_box.positioner_control_line.positioner_control_line"
-
-    @rpc_call
-    def set_positioner(self, positioner: "str | Positioner"):
-        """
-        Set the device
-
-        Args:
-            positioner (Positioner | str) : Positioner to set, accepts str or the device
-        """
-
-    @rpc_call
-    def attach(self):
-        """
-        None
-        """
-
-    @rpc_call
-    def detach(self):
-        """
-        Detach the widget from its parent dock widget (if widget is in the dock), making it a floating widget.
-        """
-
-    @rpc_timeout(None)
-    @rpc_call
-    def screenshot(self, file_name: "str | None" = None):
-        """
-        Take a screenshot of the dock area and save it to a file.
         """
 
 
@@ -5124,39 +5051,6 @@ class PositionerGrid(RPCBase):
         """
         Show the toolbar at the top: the combobox that adds positioners, the layout choice and
         "Stop all".
-        """
-
-    @rpc_call
-    def attach(self):
-        """
-        None
-        """
-
-    @rpc_call
-    def detach(self):
-        """
-        Detach the widget from its parent dock widget (if widget is in the dock), making it a floating widget.
-        """
-
-    @rpc_timeout(None)
-    @rpc_call
-    def screenshot(self, file_name: "str | None" = None):
-        """
-        Take a screenshot of the dock area and save it to a file.
-        """
-
-
-class PositionerGroup(RPCBase):
-    """Simple Widget to control a positioner in box form"""
-
-    _IMPORT_MODULE = "bec_widgets.widgets.control.device_control.positioner_group.positioner_group"
-
-    @rpc_call
-    def set_positioners(self, device_names: "str"):
-        """
-        Redraw grid with positioners from device_names string
-
-        Device names must be separated by space
         """
 
     @rpc_call
