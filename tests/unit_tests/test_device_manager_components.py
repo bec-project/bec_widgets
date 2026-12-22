@@ -1320,7 +1320,9 @@ class TestOphydValidation:
             },
         ]
         # Initially empty, add devices
-        with mock.patch.object(ophyd_test, "__delayed_submit_test") as mock_submit_test:
+        with mock.patch.object(
+            ophyd_test, "_OphydValidation__delayed_submit_test"
+        ) as mock_submit_test:
             ophyd_test.change_device_configs(sample_devices, added=True)
             assert len(ophyd_test.get_device_configs()) == 2
 
@@ -1442,7 +1444,9 @@ class TestOphydValidation:
             "softwareTrigger": False,
         }
         with (
-            mock.patch.object(ophyd_test, "__delayed_submit_test") as mock_submit_test,
+            mock.patch.object(
+                ophyd_test, "_OphydValidation__delayed_submit_test"
+            ) as mock_submit_test,
             mock.patch.object(ophyd_test, "_is_device_in_redis_session", return_value=False),
         ):
             ophyd_test.change_device_configs([sample_device], added=True)

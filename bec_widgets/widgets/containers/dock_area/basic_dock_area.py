@@ -25,6 +25,7 @@ from bec_widgets.utils.bec_connector import BECConnector
 from bec_widgets.utils.property_editor import PropertyEditor
 from bec_widgets.utils.rpc_widget_handler import widget_handler
 from bec_widgets.utils.toolbars.actions import MaterialIconAction
+from bec_widgets.utils.widget_state_manager import open_settings
 from bec_widgets.widgets.containers.qt_ads import (
     CDockAreaWidget,
     CDockManager,
@@ -1264,7 +1265,7 @@ class DockAreaWidget(BECWidget, QWidget):
         """
         Convenience wrapper around `load_from_settings` that reads from a file path.
         """
-        settings = QSettings(path, format)
+        settings = open_settings(path, format)
         self.load_from_settings(settings, keys=keys, restore_perspectives=restore_perspectives)
 
     def set_layout_ratios(

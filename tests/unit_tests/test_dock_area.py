@@ -48,6 +48,7 @@ from bec_widgets.widgets.containers.dock_area.settings.dialogs import (
 from bec_widgets.widgets.containers.dock_area.settings.workspace_manager import WorkSpaceManager
 from bec_widgets.widgets.containers.qt_ads import CDockAreaWidget
 from bec_widgets.widgets.plots.waveform.waveform import Waveform
+from bec_widgets.widgets.progress.bec_progressbar.bec_progressbar import ProgressState
 
 
 def _icon_colour(icon) -> str | None:
@@ -1858,6 +1859,20 @@ class TestAdvancedDockAreaRestoreAndDialogs:
         assert kwargs.get("namespace") == advanced_dock_area.profile_namespace
         mock_delete_all.assert_called_once()
         mock_load_profile.assert_called_once_with(profile_name)
+
+    def test_restore_baseline_keeps_widgets_when_profile_holds_a_pickled_enum(
+        self, advanced_dock_area
+    ):
+        """PySide6 6.12 refuses the pickled value, the rest of the profile must still load."""
+        advanced_dock_area.new("RingProgressBar", object_name="ring")
+        advanced_dock_area.save_profile("with_enum", show_dialog=False)
+        settings = open_baseline_settings("with_enum", advanced_dock_area.profile_namespace)
+        settings.setValue("BECDockArea/bar/state", ProgressState.WARNING)
+        settings.sync()
+
+        advanced_dock_area.load_profile("with_enum", restore_baseline=True)
+
+        assert "ring" in advanced_dock_area.widget_map()
 
     def test_restore_runtime_profile_from_baseline_confirm_false(
         self, advanced_dock_area, monkeypatch

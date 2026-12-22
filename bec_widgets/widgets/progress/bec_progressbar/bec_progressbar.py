@@ -200,7 +200,7 @@ class BECProgressBar(BECWidget, QWidget):
         if visual_state_changed:
             self._apply_state_style()
 
-    @SafeProperty(object, doc="Current visual state of the progress bar.")
+    @SafeProperty(object, stored=False, doc="Current visual state of the progress bar.")
     def state(self):
         return self._state
 

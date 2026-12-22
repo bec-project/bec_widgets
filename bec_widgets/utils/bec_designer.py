@@ -18,13 +18,21 @@ if PYSIDE6:
     from PySide6.scripts.pyside_tool import (
         _extend_path_var,
         init_virtual_env,
-        is_pyenv_python,
         is_virtual_env,
         qt_tool_wrapper,
         ui_tool_binary,
     )
 
 import bec_widgets
+
+
+def is_pyenv_python() -> bool:
+    """Return True if the running interpreter lives under PYENV_ROOT.
+
+    PySide6 6.11.2 removed this helper from PySide6.scripts.pyside_tool.
+    """
+    pyenv_root = os.environ.get("PYENV_ROOT")
+    return bool(pyenv_root) and str(Path(sys.executable).resolve()).startswith(pyenv_root)
 
 
 def _install_designer_cleanup() -> None:
