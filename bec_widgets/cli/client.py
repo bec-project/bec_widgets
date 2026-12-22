@@ -47,6 +47,7 @@ _Widgets = {
     "PositionerBox": "PositionerBox",
     "PositionerBox2D": "PositionerBox2D",
     "PositionerControlLine": "PositionerControlLine",
+    "PositionerGrid": "PositionerGrid",
     "PositionerGroup": "PositionerGroup",
     "ResumeButton": "ResumeButton",
     "RingProgressBar": "RingProgressBar",
@@ -5024,6 +5025,105 @@ class PositionerControlLine(RPCBase):
 
         Args:
             positioner (Positioner | str) : Positioner to set, accepts str or the device
+        """
+
+    @rpc_call
+    def attach(self):
+        """
+        None
+        """
+
+    @rpc_call
+    def detach(self):
+        """
+        Detach the widget from its parent dock widget (if widget is in the dock), making it a floating widget.
+        """
+
+    @rpc_timeout(None)
+    @rpc_call
+    def screenshot(self, file_name: "str | None" = None):
+        """
+        Take a screenshot of the dock area and save it to a file.
+        """
+
+
+class PositionerGrid(RPCBase):
+    """Positioners in one widget that size together."""
+
+    _IMPORT_MODULE = "bec_widgets.widgets.control.device_control.positioner_grid.positioner_grid"
+
+    @rpc_call
+    def set_positioners(self, positioners: "list[str] | str"):
+        """
+        Show exactly these positioners (boxes of devices that stay are kept).
+
+        Args:
+            positioners (list[str] | str): Device names, or one string separated by spaces.
+
+        Raises:
+            ValueError: If a name is not a positioner of the current session.
+        """
+
+    @rpc_call
+    def add_positioner(self, name: "str"):
+        """
+        Add one positioner at the end.
+
+        Args:
+            name (str): Device name.
+
+        Raises:
+            ValueError: If the name is not a positioner of the current session.
+        """
+
+    @rpc_call
+    def remove_positioner(self, name: "str"):
+        """
+        Remove one positioner (no-op when it is not shown).
+
+        Args:
+            name (str): Device name.
+        """
+
+    @rpc_call
+    def positioners(self) -> "list[str]":
+        """
+        The device names shown, in order.
+
+        Returns:
+            list[str]: Device names.
+        """
+
+    @property
+    @rpc_call
+    def layout_mode(self) -> "str":
+        """
+        How the positioners are laid out: "auto" (the grid picks cards, lines or chips from the
+        space), "boxes", "list" or "chips" (every box held in that form, scrolling if needed).
+        """
+
+    @layout_mode.setter
+    @rpc_call
+    def layout_mode(self) -> "str":
+        """
+        How the positioners are laid out: "auto" (the grid picks cards, lines or chips from the
+        space), "boxes", "list" or "chips" (every box held in that form, scrolling if needed).
+        """
+
+    @property
+    @rpc_call
+    def enable_toolbar(self) -> "bool":
+        """
+        Show the toolbar at the top: the combobox that adds positioners, the layout choice and
+        "Stop all".
+        """
+
+    @enable_toolbar.setter
+    @rpc_call
+    def enable_toolbar(self) -> "bool":
+        """
+        Show the toolbar at the top: the combobox that adds positioners, the layout choice and
+        "Stop all".
         """
 
     @rpc_call

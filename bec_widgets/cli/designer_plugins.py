@@ -67,6 +67,10 @@ designer_plugins = {
         "bec_widgets.widgets.control.device_control.positioner_box.positioner_control_line.positioner_control_line",
         "PositionerControlLine",
     ),
+    "PositionerGrid": (
+        "bec_widgets.widgets.control.device_control.positioner_grid.positioner_grid",
+        "PositionerGrid",
+    ),
     "PositionerGroup": (
         "bec_widgets.widgets.control.device_control.positioner_group.positioner_group",
         "PositionerGroup",
@@ -142,6 +146,7 @@ widget_icons = {
     "PositionerBox": "switch_right",
     "PositionerBox2D": "switch_right",
     "PositionerControlLine": "switch_left",
+    "PositionerGrid": "grid_view",
     "PositionerGroup": "grid_view",
     "ResetButton": "restart_alt",
     "ResumeButton": "resume",
