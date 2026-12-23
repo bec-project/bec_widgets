@@ -8,6 +8,7 @@ from bec_qthemes import css, theme_colors, theme_icon
 from qtpy.QtCore import QSize, Qt, QTimer, Signal
 from qtpy.QtGui import QKeyEvent
 from qtpy.QtWidgets import (
+    QAbstractSpinBox,
     QButtonGroup,
     QComboBox,
     QFrame,
@@ -291,7 +292,7 @@ class CurveSetting(SettingWidget):
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802
         """Enter finishes the text of a field; it does not press OK of the dialog."""
         enter = event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
-        if enter and isinstance(self.focusWidget(), QComboBox):
+        if enter and isinstance(self.focusWidget(), (QAbstractSpinBox, QComboBox)):
             event.accept()
             return
         super().keyPressEvent(event)
