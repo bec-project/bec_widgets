@@ -365,6 +365,7 @@ class BECDockArea(DockAreaWidget):
             "image": (widget_icons["Image"], "Image", "Image"),
             "motor_map": (widget_icons["MotorMap"], "Motor Map", "MotorMap"),
             "heatmap": (widget_icons["Heatmap"], "Heatmap", "Heatmap"),
+            "volume_plot": (widget_icons["VolumePlot"], "Volume Plot (3D)", "VolumePlot"),
         }
         device_actions = {
             "scan_control": (widget_icons["ScanControl"], "Scan Control", "ScanControl"),
