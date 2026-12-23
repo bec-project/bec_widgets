@@ -172,8 +172,8 @@ class Curve(BECConnector, pg.PlotDataItem):
 
             self.setSymbolBrush(brush)
             self.setSymbolSize(self.config.symbol_size)
-            # updateItems() keeps it hidden while the curve is above the symbol limit.
-            self.setSymbol(self.config.symbol)
+        # updateItems() keeps it hidden while the curve is above the symbol limit.
+        self.setSymbol(self.config.symbol or None)
 
     def dataBounds(
         self, ax: int, frac: float = 1.0, orthoRange: tuple[float, float] | None = None
