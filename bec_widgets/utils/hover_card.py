@@ -218,6 +218,8 @@ class HoverCardController(QObject):
         self._keep_open = keep_open
         self._can_open = can_open
         self._on_close = on_close
+        # a host that shows the content elsewhere, e.g. in a side panel, takes the click instead
+        self.click_handler: Callable[[], None] | None = None
         self._extras: list[QWidget] = []
         self._outside_since: float | None = None
         self.poll = QTimer(self)
@@ -268,7 +270,10 @@ class HoverCardController(QObject):
         self._set_anchor_state("set_expanded", True)
 
     def toggle(self) -> None:
-        """Open the card, or close it when it is open."""
+        """Open the card, or close it when it is open; a click handler takes the click instead."""
+        if self.click_handler is not None:
+            self.click_handler()
+            return
         if self.card.isVisible():
             self.close()
         else:

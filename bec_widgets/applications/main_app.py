@@ -2,14 +2,20 @@ from bec_widgets.applications.startup_profiler import startup_profiler  # isort:
 
 from bec_lib.endpoints import MessageEndpoints
 from bec_lib.logger import bec_logger
-from bec_qthemes import theme_icon
-from qtpy.QtCore import QTimer
+from bec_qthemes import css, theme_colors, theme_icon
+from qtpy.QtCore import Qt, QTimer
 from qtpy.QtGui import QAction  # type: ignore
-from qtpy.QtWidgets import QApplication, QHBoxLayout, QStackedWidget, QWidget
+from qtpy.QtWidgets import QApplication, QHBoxLayout, QMenu, QSplitter, QStackedWidget, QWidget
 
 from bec_widgets.applications.navigation_centre.reveal_animator import ANIMATION_DURATION
 from bec_widgets.applications.navigation_centre.side_bar import SideBar
 from bec_widgets.applications.navigation_centre.side_bar_components import NavigationItem
+from bec_widgets.applications.tool_panel.tool_panel import (
+    PanelButton,
+    PanelTool,
+    ToolPanel,
+    theme_color,
+)
 from bec_widgets.applications.views.admin_view.admin_view import AdminView
 from bec_widgets.applications.views.developer_view.developer_view import DeveloperView
 from bec_widgets.applications.views.device_manager_view.device_manager_view import DeviceManagerView
@@ -27,7 +33,19 @@ from bec_widgets.utils.screen_utils import (
     main_app_size_for_screen,
 )
 from bec_widgets.widgets.containers.dock_area.profile_utils import is_experimental_features_enabled
+from bec_widgets.widgets.containers.main_window.addons.beamline_states_status_item import (
+    BeamlineStatesStatusItem,
+)
+from bec_widgets.widgets.containers.main_window.addons.notification_center.notification_list import (
+    NotificationList,
+)
+from bec_widgets.widgets.containers.main_window.addons.notification_status_item import (
+    NotificationStatusItem,
+)
 from bec_widgets.widgets.containers.main_window.main_window import BECMainWindow
+from bec_widgets.widgets.services.beamline_states.beamline_state_manager import BeamlineStateManager
+from bec_widgets.widgets.services.bec_queue.bec_queue import BECQueue
+from bec_widgets.widgets.services.bec_status_box.bec_status_box import BECStatusBox
 
 startup_profiler.mark("module imports")
 
@@ -35,6 +53,7 @@ startup_profiler.mark("module imports")
 class BECMainApp(BECMainWindow):
     RPC = False
     PLUGIN = False
+    MIN_VIEW_WIDTH = 610
 
     def __init__(
         self,
@@ -49,7 +68,7 @@ class BECMainApp(BECMainWindow):
         self._show_examples = bool(show_examples)
         self._launcher_ready_notified = False
 
-        # --- Compose central UI (sidebar + stack)
+        # --- Compose central UI (sidebar + stack + tool panel)
         self.sidebar = SideBar(parent=self, anim_duration=anim_duration)
         self.stack = QStackedWidget(self)
 
@@ -57,9 +76,26 @@ class BECMainApp(BECMainWindow):
         layout = QHBoxLayout(container)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
+        self.tool_panel = ToolPanel(
+            self._panel_tools(), pinned=["queue"], parent=self, client=self.client
+        )
+        self.splitter = QSplitter(Qt.Orientation.Horizontal, container)
+        self.splitter.setObjectName("main_splitter")
+        self.splitter.setHandleWidth(1)
+        self.splitter.addWidget(self.stack)
+        self.splitter.addWidget(self.tool_panel)
+        self.splitter.setChildrenCollapsible(False)
+        # the widest view decides the minimum of a stack, also while another one is shown: without an
+        # own minimum the panel could hardly be widened
+        self.stack.setMinimumWidth(self.MIN_VIEW_WIDTH)
+        # the views take every change of the window size
+        self.splitter.setStretchFactor(0, 1)
+        self.splitter.setStretchFactor(1, 0)
+        self.splitter.splitterMoved.connect(self._on_panel_resized)
         layout.addWidget(self.sidebar, 0)
-        layout.addWidget(self.stack, 1)
+        layout.addWidget(self.splitter, 1)
         self.setCentralWidget(container)
+        self._connect_tool_panel()
 
         # Mapping for view switching
         self._view_index: dict[str, int] = {}
@@ -92,7 +128,158 @@ class BECMainApp(BECMainWindow):
         if self._launcher_ready_notified:
             return
         self._launcher_ready_notified = True
+        self._apply_panel_width()
         QTimer.singleShot(0, lambda: notify_launcher_ready("bec-app", self))
+
+    ################################################################################
+    # Tool panel
+    ################################################################################
+
+    def _add_notification_indicator(self):
+        """The beamline states, the notifications and the button of the tool panel."""
+        self._states_status_item = BeamlineStatesStatusItem(
+            self, rpc_exposed=False, rpc_passthrough_children=False
+        )
+        self.add_status_item(self._states_status_item)
+        self._notification_status_item = NotificationStatusItem(
+            self.notification_centre, self, rpc_exposed=False, rpc_passthrough_children=False
+        )
+        self.add_status_item(self._notification_status_item)
+        self._panel_button = PanelButton("right_panel_open", "Show the tool panel", parent=self)
+        self._panel_button.setFixedSize(26, 22)  # as high as the pills
+        self.status_bar.addPermanentWidget(self._panel_button)
+
+    def _panel_tools(self) -> list[PanelTool]:
+        """The tools of the panel; each one belongs to a pill of the status bar."""
+        internal = {"rpc_exposed": False, "rpc_passthrough_children": False}
+
+        def create_queue(parent: QWidget) -> QWidget:
+            queue = BECQueue(parent, client=self.client, **internal)
+            queue.title_label.hide()  # the panel has the title already
+            return queue
+
+        def create_notifications(parent: QWidget) -> QWidget:
+            return NotificationList(
+                self.notification_centre, parent, client=self.client, **internal
+            )
+
+        return [
+            PanelTool(
+                name="queue",
+                title="Scan queue",
+                short="Queue",
+                icon=BECQueue.ICON_NAME,
+                item=self._scan_status_item,
+                create_content=create_queue,
+            ),
+            PanelTool(
+                name="status",
+                title="BEC status",
+                short="Status",
+                icon="dns",
+                item=self._server_status_item,
+                create_content=lambda parent: BECStatusBox(parent, client=self.client, **internal),
+            ),
+            PanelTool(
+                name="states",
+                title="Beamline states",
+                short="States",
+                icon="verified_user",
+                item=self._states_status_item,
+                create_content=lambda parent: BeamlineStateManager(
+                    parent, client=self.client, **internal
+                ),
+            ),
+            PanelTool(
+                name="notifications",
+                title="Notifications",
+                short="Notifications",
+                icon="notifications",
+                item=self._notification_status_item,
+                create_content=create_notifications,
+            ),
+        ]
+
+    def _connect_tool_panel(self) -> None:
+        panel = self.tool_panel
+        self._panel_action = QAction("Tool Panel", self, checkable=True)
+        self._panel_action.setShortcut("Ctrl+Shift+D")
+        self._panel_action.toggled.connect(panel.set_open)
+        view_menu = self._find_menu("View")
+        if view_menu is not None:
+            view_menu.insertAction(view_menu.actions()[0], self._panel_action)
+            view_menu.insertSeparator(view_menu.actions()[1])
+        self._panel_button.clicked.connect(self._panel_action.toggle)
+        panel.open_changed.connect(self._on_panel_open_changed)
+        panel.layout_changed.connect(self._on_panel_layout_changed)
+        panel.dock_requested.connect(self.open_in_dock_area)
+        # after the pill has counted the new notification
+        self.notification_centre.counts_updated.connect(self._hide_popups_shown_in_panel)
+        self._on_panel_open_changed(panel.state.is_open)
+        self._on_panel_layout_changed()
+        self.apply_theme("")
+
+    @SafeSlot(bool)
+    def _on_panel_open_changed(self, is_open: bool) -> None:
+        self._panel_action.setChecked(is_open)
+        self._panel_button.set_icon_name(
+            "right_panel_close" if is_open else "right_panel_open",
+            f"{'Hide' if is_open else 'Show'} the tool panel (Ctrl+Shift+D)",
+        )
+        if is_open:
+            self._apply_panel_width()
+
+    def _apply_panel_width(self) -> None:
+        width = self.tool_panel.state.width
+        self.splitter.setSizes([max(1, self.splitter.width() - width - 1), width])
+
+    @SafeSlot(int, int)
+    def _on_panel_resized(self, _pos: int, _index: int) -> None:
+        self.tool_panel.set_width(self.tool_panel.width())
+
+    @SafeSlot()
+    def _on_panel_layout_changed(self, *_args) -> None:
+        watching = self.tool_panel.state.on_screen("notifications")
+        self._notification_status_item.set_watching(watching)
+        self._hide_popups_shown_in_panel()
+        self._position_notification_centre()
+
+    @SafeSlot()
+    def _hide_popups_shown_in_panel(self, *_args) -> None:
+        """No popup for a notification that the panel shows already."""
+        if self._notification_status_item.watching and not self.notification_centre.isHidden():
+            self.notification_centre.hide_all()
+
+    def _position_notification_centre(self):
+        """Keep the popups at the top right of the view, next to the tool panel."""
+        super()._position_notification_centre()
+        panel = getattr(self, "tool_panel", None)
+        if panel is not None and panel.state.is_open:
+            centre = self.notification_centre
+            centre.move(max(0, centre.x() - panel.width()), centre.y())
+
+    def apply_theme(self, theme: str):
+        """Restyle the line between the views and the tool panel, and the panel button."""
+        super().apply_theme(theme)
+        colors = theme_colors()
+        line = theme_color("FRAME_EDGE", colors["border"].name())
+        self.splitter.setStyleSheet(
+            f"QSplitter#main_splitter::handle {{ background: {css(line)}; }}"
+            "QSplitter#main_splitter::handle:hover, QSplitter#main_splitter::handle:pressed"
+            f" {{ background: {css(colors['primary'])}; }}"
+        )
+        self._panel_button.refresh_style()
+
+    def _find_menu(self, title: str) -> QMenu | None:
+        """A menu of the menu bar by its title."""
+        menus = self.menuBar().findChildren(
+            QMenu, options=Qt.FindChildOption.FindDirectChildrenOnly
+        )
+        return next((menu for menu in menus if menu.title() == title), None)
+
+    ################################################################################
+    # Views
+    ################################################################################
 
     def _add_views(self):
         self.add_section("BEC Applications", "bec_apps")
@@ -343,7 +530,7 @@ class BECMainApp(BECMainWindow):
             progress_step = self.guided_tour.register_widget(
                 widget=self._scan_status_item,
                 title="Scan Progress",
-                text="Monitor the running scan. Hover over the bar to see its steps, metadata and Stop; right-click it to change its width.",
+                text="Monitor the running scan. Click it to open the scan queue in the tool panel; right-click it to change its width.",
             )
             tour_steps.append(progress_step)
 
@@ -352,18 +539,30 @@ class BECMainApp(BECMainWindow):
             server_step = self.guided_tour.register_widget(
                 widget=self._server_status_item,
                 title="BEC Server Status",
-                text="Shows whether the BEC core services are running. Hover over it to see every service with its details and to restart the BEC server.",
+                text="Shows whether the BEC core services are running. Click it to see every service with its details and to restart the BEC server.",
             )
             tour_steps.append(server_step)
 
-        # Register the notification indicator in the status bar
-        if hasattr(self, "notification_indicator"):
-            notif_step = self.guided_tour.register_widget(
-                widget=self.notification_indicator,
-                title="Notification Center",
-                text="View system notifications, errors, and status updates. Click to filter notifications by type or expand to see all details.",
-            )
-            tour_steps.append(notif_step)
+        states_step = self.guided_tour.register_widget(
+            widget=self._states_status_item,
+            title="Beamline States",
+            text="Shows whether a beamline state is invalid or the scan interlock blocks scans. Click it to see every state.",
+        )
+        tour_steps.append(states_step)
+
+        notif_step = self.guided_tour.register_widget(
+            widget=self._notification_status_item,
+            title="Notifications",
+            text="Counts the errors and warnings that you have not seen yet. Click it to read them.",
+        )
+        tour_steps.append(notif_step)
+
+        panel_step = self.guided_tour.register_widget(
+            widget=self._panel_button,
+            title="Tool Panel",
+            text="Shows or hides the panel on the right. It stays open in every view. Pin the tools that you want to keep on screen; the others wait as tabs at the bottom.",
+        )
+        tour_steps.append(panel_step)
 
         # --- View-Specific Components ---
 
@@ -412,12 +611,7 @@ class BECMainApp(BECMainWindow):
         """
 
         # Find the Help menu
-        menu_bar = self.menuBar()
-        help_menu = None
-        for action in menu_bar.actions():
-            if action.text() == "Help":
-                help_menu = action.menu()
-                break
+        help_menu = self._find_menu("Help")
 
         if help_menu:
             # Add separator before the tour action
@@ -431,6 +625,8 @@ class BECMainApp(BECMainWindow):
             help_menu.addAction(tour_action)
 
     def cleanup(self):
+        self.tool_panel.close()
+        self.tool_panel.deleteLater()
         for view_id, idx in self._view_index.items():
             view = self.stack.widget(idx)
             view.close()

@@ -20,6 +20,7 @@ from qtpy.QtCore import (
     QObject,
     QParallelAnimationGroup,
     QPoint,
+    QPointF,
     QPropertyAnimation,
     QRectF,
     QSettings,
@@ -241,6 +242,7 @@ class StatusBarPill(StageBar):
         self._hovered = False
         self._keyboard_focus = False
         self._expanded = False
+        self._on_screen = False
         self._hint = ""
 
     @property
@@ -273,6 +275,26 @@ class StatusBarPill(StageBar):
         if expanded != self._expanded:
             self._expanded = expanded
             self.update()
+
+    @property
+    def on_screen(self) -> bool:
+        """Whether the tool of the pill is shown in a panel of the window (the pill is underlined)."""
+        return self._on_screen
+
+    def set_on_screen(self, on_screen: bool) -> None:
+        """Underline the pill while its tool is shown in a panel of the window."""
+        if on_screen != self._on_screen:
+            self._on_screen = on_screen
+            self.update()
+
+    def _paint_on_screen_line(self, painter: QPainter) -> None:
+        if not self._on_screen:
+            return
+        pen = QPen(theme_colors()["primary"], 2)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        y = self.height() - 1.5
+        painter.drawLine(QPointF(5, y), QPointF(self.width() - 5, y))
 
     @property
     def keyboard_focus(self) -> bool:
@@ -321,15 +343,17 @@ class StatusBarPill(StageBar):
 
     def paintEvent(self, event):  # pylint: disable=invalid-name
         super().paintEvent(event)
-        if not self.outlined:
+        if not self.outlined and not self._on_screen:
             return
         rect = self._bar_rect()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(theme_colors()["primary"], 1))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        radius = min(self.corner_radius or 5, rect.height() / 2)
-        painter.drawRoundedRect(QRectF(rect), radius, radius)
+        self._paint_on_screen_line(painter)
+        if self.outlined:
+            painter.setPen(QPen(theme_colors()["primary"], 1))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            radius = min(self.corner_radius or 5, rect.height() / 2)
+            painter.drawRoundedRect(QRectF(rect), radius, radius)
         painter.end()
 
 
@@ -466,6 +490,7 @@ class StatusIconPill(StatusBarPill):
             left = self.PAD + size + self.GAP
             text_rect = QRectF(left, 0, self.width() - left - self.PAD + 1, self.height())
             painter.drawText(text_rect, int(Qt.AlignmentFlag.AlignVCenter), self._text)
+        self._paint_on_screen_line(painter)
         painter.end()
 
     def cleanup(self) -> None:
@@ -523,6 +548,7 @@ class StatusPillItem(BECWidget, QWidget):
         self._width_mode = self.DEFAULT_WIDTH_MODE
         self._large = False
         self._indicator = ToolIndicator()
+        self._click_hint = self.EXPAND_HINT
         self._load_settings()
         if self.PILL_STYLE == PillStyle.ICON:
             self._width_mode = "compact"  # fits its content; never fills the status bar
@@ -735,12 +761,16 @@ class StatusPillItem(BECWidget, QWidget):
         """The pill label; subclasses may vary it with the width mode."""
         return self._indicator.summary
 
+    def pill_icon(self) -> tuple[str, str, bool]:
+        """The icon of an icon-style pill: (material icon, theme colour key, spinning)."""
+        return indicator_icon(self._indicator)
+
     @SafeSlot()
     def render_indicator(self) -> None:
         """Draw the current indicator on the pill and the badge."""
         indicator = self._indicator
         if self.icon_style:
-            self.pill.set_icon(*indicator_icon(indicator))
+            self.pill.set_icon(*self.pill_icon())
             self.pill.set_text(self.pill_text())
             # the label is short; screen readers get the full state
             self.pill.setAccessibleName(indicator.summary or self.pill_text())
@@ -773,6 +803,20 @@ class StatusPillItem(BECWidget, QWidget):
         self._dock_available = available
         self._prepare_card()
 
+    def set_click_handler(self, handler: Callable[[], None] | None, hint: str = "") -> None:
+        """
+        Let a click on the pill call ``handler`` instead of opening the card, for a window that
+        shows the full widget in a panel.
+
+        Args:
+            handler(Callable[[], None] | None): Called on a click; None opens the card again.
+            hint(str): What a click does, for the tooltip.
+        """
+        self.close_card()
+        self.hover.click_handler = handler
+        self._click_hint = hint if handler is not None and hint else self.EXPAND_HINT
+        self._update_tooltip()
+
     @property
     def can_dock(self) -> bool:
         """Whether a double-click on the pill opens its widget in a dock area now."""
@@ -789,8 +833,8 @@ class StatusPillItem(BECWidget, QWidget):
         return True
 
     def _hints(self) -> list[str]:
-        """How to open the card, and how to dock its widget when a double-click can dock."""
-        return [self.EXPAND_HINT, self.DOCK_HINT] if self.can_dock else [self.EXPAND_HINT]
+        """What a click does, and how to dock the widget when a double-click can dock."""
+        return [self._click_hint, self.DOCK_HINT] if self.can_dock else [self._click_hint]
 
     def _update_tooltip(self) -> None:
         """The indicator's tooltip, with how to open the card and, if possible, to dock."""

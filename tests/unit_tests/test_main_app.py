@@ -15,6 +15,9 @@ from bec_widgets.widgets.containers.dock_area.profile_utils import (
     is_experimental_features_enabled,
     set_experimental_features_enabled,
 )
+from bec_widgets.widgets.containers.main_window.addons.notification_center.notification_banner import (
+    SeverityKind,
+)
 
 ANIM_TEST_DURATION = 60  # ms
 
@@ -443,3 +446,71 @@ def test_status_pill_opens_its_widget_in_the_dock_area_view(
     assert switched == [app.dock_area.view_id]
     qtbot.mouseDClick(item.pill, Qt.MouseButton.LeftButton)
     assert [w for w in dock_area.widget_list() if isinstance(w, BECQueue)] == after
+
+
+################################################################################
+# Tool panel
+################################################################################
+
+
+@pytest.fixture
+def panel_app(qtbot, mocked_client, monkeypatch, tmp_path):
+    monkeypatch.setenv("BECWIDGETS_PROFILE_DIR", str(tmp_path))
+    app = create_widget(qtbot, BECMainApp, client=mocked_client)
+    app.resize(1500, 900)
+    app.show()
+    qtbot.waitExposed(app)
+    return app
+
+
+def test_tool_panel_is_open_beside_every_view(panel_app):
+    panel = panel_app.tool_panel
+    assert panel.state.pinned == ["queue"]
+    assert panel.state.tabs == ["status", "states", "notifications"]
+    assert abs(panel.width() - panel.state.width) <= 1
+    for index in panel_app._view_index.values():
+        panel_app.stack.setCurrentIndex(index)
+        assert panel.isVisible()
+
+
+def test_tool_panel_is_toggled_from_the_view_menu_and_the_status_bar(panel_app, qtbot):
+    panel, action = panel_app.tool_panel, panel_app._panel_action
+    assert action in panel_app._find_menu("View").actions()
+    assert action.isChecked()
+    action.trigger()
+    assert not panel.isVisible()
+    qtbot.mouseClick(panel_app._panel_button, Qt.MouseButton.LeftButton)
+    assert panel.isVisible() and action.isChecked()
+    assert abs(panel.width() - panel.state.width) <= 1
+
+
+@pytest.mark.parametrize(
+    "tool, item",
+    [
+        ("status", "_server_status_item"),
+        ("states", "_states_status_item"),
+        ("notifications", "_notification_status_item"),
+    ],
+)
+def test_pills_open_their_tool_in_the_panel(panel_app, qtbot, tool, item):
+    qtbot.mouseClick(getattr(panel_app, item).pill, Qt.MouseButton.LeftButton)
+    assert panel_app.tool_panel.state.on_screen(tool)
+    assert panel_app.tool_panel.sections[tool].content.isVisible()
+
+
+def test_no_popup_for_notifications_that_the_panel_shows(panel_app):
+    centre = panel_app.notification_centre
+    centre.add_notification(title="Error", body="Body", kind=SeverityKind.MAJOR, lifetime_ms=0)
+    assert not centre.isHidden()
+    left_of_panel = panel_app.tool_panel.mapTo(panel_app, panel_app.tool_panel.rect().topLeft())
+    assert centre.geometry().right() < left_of_panel.x()
+    panel_app.tool_panel.click_tool("notifications")
+    assert centre.isHidden()
+    centre.add_notification(title="Next", body="Body", kind=SeverityKind.INFO, lifetime_ms=0)
+    assert centre.isHidden()
+    assert panel_app._notification_status_item.pill_text() == ""
+
+
+def test_status_lines_do_not_raise_the_status_bar(panel_app):
+    heights = {holder.sizeHint().height() for _item, holder in panel_app._status_items}
+    assert max(heights) <= panel_app.STATUS_LINE_HEIGHT + 1

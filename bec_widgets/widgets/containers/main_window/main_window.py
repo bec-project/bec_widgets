@@ -55,6 +55,7 @@ logger = bec_logger.logger
 class BECMainWindow(BECWidget, QMainWindow):
     RPC = True
     PLUGIN = True
+    STATUS_LINE_HEIGHT = 23  # of the lines between the status pills
 
     def __init__(self, parent=None, window_title: str = "BEC", **kwargs):
         super().__init__(parent=parent, **kwargs)
@@ -312,7 +313,8 @@ class BECMainWindow(BECWidget, QMainWindow):
         line = QFrame()
         line.setFrameShape(QFrame.Shape.VLine)
         line.setFrameShadow(QFrame.Shadow.Sunken)
-        line.setFixedHeight(status_bar.sizeHint().height() - 2)
+        # the line must not raise the status bar, or the next line would be higher still
+        line.setFixedHeight(min(status_bar.sizeHint().height() - 2, self.STATUS_LINE_HEIGHT))
 
         # Wrapper to center the line vertically -> work around for QFrame not being able to center itself
         wrapper = QWidget()
