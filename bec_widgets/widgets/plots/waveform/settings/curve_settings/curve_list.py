@@ -88,6 +88,7 @@ class CurveDelegate(QStyledItemDelegate):
     PADDING = 7
     LINE_GAP = 2
     SAMPLE = QSize(34, 14)
+    FIT_INDENTATION = 18
 
     def sizeHint(self, option: QStyleOptionViewItem, index) -> QSize:  # noqa: N802
         """Room for both lines of text."""
@@ -105,6 +106,8 @@ class CurveDelegate(QStyledItemDelegate):
         item: CurveItem = option.widget.itemFromIndex(index)
         colors = theme_colors()
         rect = QRectF(option.rect).adjusted(self.MARGIN, self.PADDING, -self.MARGIN, -self.PADDING)
+        if index.parent().isValid():
+            rect.setLeft(rect.left() + self.FIT_INDENTATION)
         sample = QRectF(0, 0, self.SAMPLE.width(), self.SAMPLE.height())
         sample.moveCenter(QPointF(rect.left() + sample.width() / 2, rect.center().y()))
 
@@ -141,15 +144,15 @@ class CurveList(QTreeWidget):
         parent(QWidget | None): Parent widget.
     """
 
-    INDENTATION = 18
-
     def __init__(self, model: CurveSettingsModel, parent: QWidget | None = None):
         super().__init__(parent)
         self._model = model
         self.setHeaderHidden(True)
         self.setRootIsDecorated(False)
         self.setItemsExpandable(False)
-        self.setIndentation(self.INDENTATION)
+        self.setIndentation(
+            0
+        )  # the delegate indents fits, so that their background is in one piece
         self.setUniformRowHeights(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
