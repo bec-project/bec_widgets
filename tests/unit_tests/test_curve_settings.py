@@ -1,8 +1,7 @@
 import json
 
 import pytest
-from qtpy.QtCore import QEvent, Qt
-from qtpy.QtGui import QKeyEvent
+from qtpy.QtCore import Qt
 from qtpy.QtTest import QTest
 
 from bec_widgets.tests.client_mocks import inject_scan_history
@@ -274,6 +273,22 @@ def test_apply_keeps_custom_curves(waveform):
     fit = waveform.get_curve("custom-GaussianModel")
     assert fit.config.parent_label == "custom"
     assert fit in waveform._dap_curves
+
+
+def test_device_curve_keeps_its_own_label_until_it_shows_something_else(waveform):
+    curve = waveform.plot(device_y="bpm4i", label="my name", dap="GaussianModel")
+    model = CurveSettingsModel(waveform, parent=waveform)
+    draft = model.drafts[0]
+    assert (draft.title, draft.subtitle) == ("my name", "bpm4i · live")
+
+    model.set_style(draft, color="#123456")
+    model.apply()
+    assert curve in waveform.curves
+    assert labels(model) == ["my name", "my name-GaussianModel"]
+
+    model.set_source(model.drafts[0], "bpm3a", "bpm3a")
+    model.apply()
+    assert labels(model) == ["bpm3a-bpm3a", "bpm3a-bpm3a-GaussianModel"]
 
 
 def test_custom_curves_can_be_styled_and_removed(waveform):
@@ -606,12 +621,14 @@ def test_enter_in_a_field_does_not_close_the_dialog(qtbot, waveform):
     waveform.show_curve_settings_popup()
     dialog = waveform.curve_settings_dialog
     settings = dialog.widget
-    settings.add_curve_field.setFocus()
-    event = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier)
-    settings.keyPressEvent(event)
-    assert event.isAccepted()
-    assert waveform.curve_settings_dialog is dialog
+    settings.model.add_curve("bpm4i")
+    editor = settings.editor
+    for field in (settings.add_curve_field, editor.device_combo, editor.width_spin):
+        field.setFocus()
+        QTest.keyClick(field, Qt.Key.Key_Return)
+        assert waveform.curve_settings_dialog is dialog
     dialog.reject()
+    assert waveform.curve_settings_dialog is None
 
 
 @pytest.mark.parametrize("theme", ["light", "dark"])

@@ -56,6 +56,8 @@ class CurveDraft:
         config(CurveConfig): Working copy of the curve config.
         parent(CurveDraft | None): The curve a fit belongs to.
         original_label(str | None): Label of the waveform curve the draft was made from.
+        custom_label(str): Label that was chosen for a device curve when it was plotted, empty if
+            it has the usual one. The curve keeps it until it shows something else.
         models(list[str]): Models of a fit.
     """
 
@@ -63,6 +65,7 @@ class CurveDraft:
     config: CurveConfig
     parent: CurveDraft | None = None
     original_label: str | None = None
+    custom_label: str = ""
     models: list[str] = field(default_factory=list)
 
     @property
@@ -82,6 +85,8 @@ class CurveDraft:
             return self.original_label or ""
         if self.kind == "dap":
             return f"{self.parent.label}-{'+'.join(self.models)}"
+        if self.custom_label:
+            return self.custom_label
         label = f"{self.device}-{self.signal}"
         return f"{label}-scan-{self.config.scan_number}" if self.config.scan_id else label
 
@@ -92,7 +97,7 @@ class CurveDraft:
             return self.original_label or ""
         if self.kind == "dap":
             return f"{' + '.join(short_model_name(model) for model in self.models)} fit"
-        return self.device or "New curve"
+        return self.custom_label or self.device or "New curve"
 
     @property
     def subtitle(self) -> str:
@@ -102,7 +107,7 @@ class CurveDraft:
         if self.kind == "dap":
             return f"Fit of {self.parent.title}"
         source = f"scan {self.config.scan_number}" if self.config.scan_id else "live"
-        return f"{self.signal} · {source}" if self.signal not in ("", self.device) else source
+        return f"{self.signal} · {source}" if self.signal not in ("", self.title) else source
 
 
 class CurveSettingsModel(QObject):
@@ -165,12 +170,15 @@ class CurveSettingsModel(QObject):
 
     @staticmethod
     def _draft_of(curve: Curve, kind: str, parent: CurveDraft | None = None) -> CurveDraft:
-        return CurveDraft(
+        draft = CurveDraft(
             kind=kind,
             config=curve.config.model_copy(deep=True),
             parent=parent,
             original_label=curve.name(),
         )
+        if kind == "device" and draft.label != curve.name():
+            draft.custom_label = curve.name()
+        return draft
 
     def _waveform_x_axis(self) -> tuple[str, str, str]:
         name = self.waveform.x_axis_mode.get("name") or "auto"
@@ -287,6 +295,7 @@ class CurveSettingsModel(QObject):
             scan_id(str | None): ID of an earlier scan, None to follow the live scan.
             scan_number(int | None): Number of that scan.
         """
+        draft.custom_label = ""
         draft.config.signal = DeviceSignal(device=device, signal=signal)
         draft.config.scan_id = scan_id
         draft.config.scan_number = scan_number
