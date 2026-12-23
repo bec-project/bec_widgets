@@ -1,747 +1,627 @@
 import json
-from unittest.mock import MagicMock, patch
 
 import pytest
-from bec_lib.scan_history import ScanHistory
-from qtpy.QtGui import QColor
-from qtpy.QtWidgets import QApplication, QComboBox, QVBoxLayout
+from qtpy.QtCore import QEvent, Qt
+from qtpy.QtGui import QKeyEvent
+from qtpy.QtTest import QTest
 
-from bec_widgets.tests.client_mocks import (
-    dap_plugin_message,
-    inject_scan_history,
-    mocked_client,
-    mocked_client_with_dap,
-)
+from bec_widgets.tests.client_mocks import inject_scan_history
+from bec_widgets.tests.utils import create_widget
 from bec_widgets.utils.colors import apply_theme
+from bec_widgets.utils.settings_dialog import SettingsDialog
 from bec_widgets.widgets.plots.waveform.settings.curve_settings.curve_setting import CurveSetting
-from bec_widgets.widgets.plots.waveform.settings.curve_settings.curve_tree import CurveTree
+from bec_widgets.widgets.plots.waveform.settings.curve_settings.curve_settings_model import (
+    CurveSettingsModel,
+    fit_models,
+    short_model_name,
+)
 from bec_widgets.widgets.plots.waveform.waveform import Waveform
-from tests.unit_tests.conftest import create_widget
 
-##################################################
-# CurveSetting
-##################################################
+FIT = "bpm4i-bpm4i-GaussianModel"
 
 
 @pytest.fixture
-def curve_setting_fixture(qtbot, mocked_client):
-    """
-    Creates a CurveSetting widget targeting a mock or real Waveform widget.
-    """
-    wf = create_widget(qtbot, Waveform, client=mocked_client)
+def waveform(qtbot, mocked_client_with_dap):
+    """An empty waveform with a fit service."""
+    wf = create_widget(qtbot, Waveform, client=mocked_client_with_dap)
     wf.x_mode = "auto"
-    curve_setting = create_widget(qtbot, CurveSetting, parent=None, target_widget=wf)
-    return curve_setting, wf
-
-
-def test_curve_setting_init(curve_setting_fixture):
-    """
-    Ensure CurveSetting constructs properly, with a CurveTree inside
-    and an x-axis group box for modes.
-    """
-    curve_setting, wf = curve_setting_fixture
-
-    # The layout should be QVBoxLayout
-    assert isinstance(curve_setting.layout, QVBoxLayout)
-
-    # There's an x_axis_box group and a y_axis_box group
-    assert hasattr(curve_setting, "x_axis_box")
-    assert hasattr(curve_setting, "y_axis_box")
-
-    # The x_axis_box should contain a QComboBox for mode
-    mode_combo = curve_setting.mode_combo
-    assert isinstance(mode_combo, QComboBox)
-    # Should contain these items: ["auto", "index", "timestamp", "device"]
-    expected_modes = ["auto", "index", "timestamp", "device"]
-    for m in expected_modes:
-        assert m in [
-            curve_setting.mode_combo.itemText(i) for i in range(curve_setting.mode_combo.count())
-        ]
-
-    # Check that there's a curve_manager inside y_axis_box
-    assert hasattr(curve_setting, "curve_manager")
-    assert curve_setting.y_axis_box.layout.count() > 0
-    assert not curve_setting.device_x.isEnabled()
-    assert not curve_setting.signal_x.isEnabled()
-    assert "red" not in curve_setting.device_x.styleSheet()
-    assert "red" not in curve_setting.signal_x.styleSheet()
-
-
-def test_x_axis_fields_line_up_with_their_labels(curve_setting_fixture, qtbot):
-    curve_setting, _ = curve_setting_fixture
-    apply_theme("light")
-    curve_setting.show()
-    qtbot.waitExposed(curve_setting)
-    for label, field in (
-        (curve_setting.mode_combo_label, curve_setting.mode_combo),
-        (curve_setting.device_x_label, curve_setting.device_x),
-        (curve_setting.signal_x_label, curve_setting.signal_x),
-    ):
-        assert label.geometry().center().y() == field.geometry().center().y()
-
-
-def test_curve_setting_accept_changes(curve_setting_fixture, qtbot):
-    """
-    Test that calling accept_changes() applies x-axis mode changes
-    and triggers the CurveTree to send its curve JSON to the target waveform.
-    """
-    curve_setting, wf = curve_setting_fixture
-
-    # Suppose user chooses "index" from the combo
-    curve_setting.mode_combo.setCurrentText("index")
-    # The device_x is disabled if not device mode
-
-    # Spy on 'send_curve_json' from the curve_manager
-    send_spy = MagicMock()
-    curve_setting.curve_manager.send_curve_json = send_spy
-
-    # Call accept_changes()
-    curve_setting.accept_changes()
-
-    # Check that we updated the waveform
-    assert wf.x_mode == "index"
-    # Check that the manager send_curve_json was called
-    send_spy.assert_called_once()
-
-
-def test_curve_setting_switch_device_mode(curve_setting_fixture, qtbot):
-    """
-    If user chooses device mode from the combo, the device_x line edit should be enabled
-    and set to the current wavefrom.x_axis_mode["name"].
-    """
-    curve_setting, wf = curve_setting_fixture
-
-    # Initially we assume "auto"
-    assert curve_setting.mode_combo.currentText() == "auto"
-    # Switch to device
-    curve_setting.mode_combo.setCurrentText("device")
-    assert curve_setting.device_x.isEnabled()
-
-    # This line edit should reflect the waveform.x_axis_mode["name"], or be blank if none
-    assert curve_setting.device_x.currentText() == ""
-
-
-def test_curve_setting_refresh(curve_setting_fixture, qtbot):
-    """
-    Test that calling refresh() refreshes the embedded CurveTree
-    and re-reads the x axis mode from the waveform.
-    """
-    curve_setting, wf = curve_setting_fixture
-
-    # Suppose the waveform changed x_mode from "auto" to "timestamp" behind the scenes
-    wf.x_mode = "timestamp"
-    # Spy on the curve_manager
-    refresh_spy = MagicMock()
-    curve_setting.curve_manager.refresh_from_waveform = refresh_spy
-
-    # Call refresh
-    curve_setting.refresh()
-
-    refresh_spy.assert_called_once()
-    # The combo should now read "timestamp"
-    assert curve_setting.mode_combo.currentText() == "timestamp"
-
-
-def test_change_device_from_target_widget(curve_setting_fixture, qtbot):
-    curve_setting, wf = curve_setting_fixture
-
-    wf.x_mode = "samx"
-
-    # Call refresh
-    curve_setting.refresh()
-
-    assert curve_setting.mode_combo.currentText() == "device"
-    assert curve_setting.device_x.isEnabled()
-    assert curve_setting.device_x.currentText() == wf.x_axis_mode["name"]
-    assert curve_setting.signal_x.currentText() == f"{wf.x_axis_mode['entry']} (readback)"
-
-
-##################################################
-# CurveTree
-##################################################
+    return wf
 
 
 @pytest.fixture
-def curve_tree_fixture(qtbot, mocked_client_with_dap):
-    """
-    Creates a CurveTree widget referencing a mocked or real Waveform.
-    """
-    wf = create_widget(qtbot, Waveform, client=mocked_client_with_dap)
-    wf.color_palette = "plasma"
-    curve_tree = create_widget(qtbot, CurveTree, parent=None, waveform=wf)
-    return curve_tree, wf
-
-
-def test_curve_tree_init(curve_tree_fixture):
-    """
-    Test that the CurveTree initializes properly with references to the waveform,
-    sets up the toolbar, and an empty QTreeWidget.
-    """
-    curve_tree, wf = curve_tree_fixture
-    assert curve_tree.waveform == wf
-    assert curve_tree.color_palette == "plasma"
-    assert curve_tree.tree.columnCount() == 8
-
-    assert curve_tree.toolbar.components.exists("add")
-    assert curve_tree.toolbar.components.exists("expand")
-    assert curve_tree.toolbar.components.exists("collapse")
-    assert curve_tree.toolbar.components.exists("renormalize_colors")
-
-
-def test_add_new_curve(curve_tree_fixture):
-    """
-    Test that add_new_curve() adds a top-level item with a device curve config,
-    assigns it a color from the buffer, and doesn't modify existing rows.
-    """
-    curve_tree, wf = curve_tree_fixture
-    curve_tree.color_buffer = ["#111111", "#222222", "#333333", "#444444", "#555555"]
-
-    assert curve_tree.tree.topLevelItemCount() == 0
-
-    with patch.object(curve_tree, "_ensure_color_buffer_size") as ensure_spy:
-        new_item = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-        ensure_spy.assert_called_once()
-
-    assert curve_tree.tree.topLevelItemCount() == 1
-    last_item = curve_tree.all_items[-1]
-    assert last_item is new_item
-    assert new_item.config.source == "device"
-    assert new_item.config.signal.device == "bpm4i"
-    assert new_item.config.signal.signal == "bpm4i"
-    assert new_item.config.color in curve_tree.color_buffer
-
-
-def test_renormalize_colors(curve_tree_fixture):
-    """
-    Test that renormalize_colors overwrites colors for all items in creation order.
-    """
-    curve_tree, wf = curve_tree_fixture
-    # Add multiple curves
-    c1 = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-    c2 = curve_tree.add_new_curve(device="bpm3a", signal="bpm3a")
-    curve_tree.color_buffer = []
-
-    set_color_spy_c1 = patch.object(c1.color_button, "set_color")
-    set_color_spy_c2 = patch.object(c2.color_button, "set_color")
-
-    with set_color_spy_c1 as spy1, set_color_spy_c2 as spy2:
-        curve_tree.renormalize_colors()
-        spy1.assert_called_once()
-        spy2.assert_called_once()
-
-
-def test_expand_collapse(curve_tree_fixture):
-    """
-    Test expand_all_daps() and collapse_all_daps() calls expand/collapse on every top-level item.
-    """
-    curve_tree, wf = curve_tree_fixture
-    c1 = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-    curve_tree.tree.expandAll()
-    expand_spy = patch.object(curve_tree.tree, "expandItem")
-    collapse_spy = patch.object(curve_tree.tree, "collapseItem")
-
-    with expand_spy as e_spy:
-        curve_tree.expand_all_daps()
-        e_spy.assert_called_once_with(c1)
-
-    with collapse_spy as c_spy:
-        curve_tree.collapse_all_daps()
-        c_spy.assert_called_once_with(c1)
-
-
-def test_send_curve_json(curve_tree_fixture, monkeypatch):
-    """
-    Test that send_curve_json sets the waveform's color_palette and curve_json
-    to the exported config from the tree.
-    """
-    curve_tree, wf = curve_tree_fixture
-    # Add multiple curves
-    curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-    curve_tree.add_new_curve(device="bpm3a", signal="bpm3a")
-
-    curve_tree.color_palette = "viridis"
-    curve_tree.send_curve_json()
-
-    assert wf.color_palette == "viridis"
-    data = json.loads(wf.curve_json)
-    assert len(data) == 2
-    labels = [d["label"] for d in data]
-    assert "bpm4i-bpm4i" in labels
-    assert "bpm3a-bpm3a" in labels
-
-
-def test_refresh_from_waveform(qtbot, mocked_client_with_dap, monkeypatch):
-    """
-    Test that refresh_from_waveform() rebuilds the tree from the waveform's curve_json
-    """
-    patched_models = {"GaussianModel": {}, "LorentzModel": {}, "SineModel": {}}
-    monkeypatch.setattr(mocked_client_with_dap.dap, "_available_dap_plugins", patched_models)
-
-    wf = create_widget(qtbot, Waveform, client=mocked_client_with_dap)
-    wf.x_mode = "auto"
-    curve_tree = create_widget(qtbot, CurveTree, parent=None, waveform=wf)
-
-    wf.plot(arg1="bpm4i", dap="GaussianModel")
-    wf.plot(arg1="bpm3a", dap="GaussianModel")
-
-    # Clear the tree to simulate a fresh rebuild.
-    curve_tree.tree.clear()
-    curve_tree.all_items.clear()
-    assert curve_tree.tree.topLevelItemCount() == 0
-
-    # For DAP rows
-    curve_tree.refresh_from_waveform()
-    assert curve_tree.tree.topLevelItemCount() == 2
-
-
-def test_refresh_from_waveform_preserves_linear_model_toggle(
-    qtbot, mocked_client_with_dap, monkeypatch
-):
-    """
-    Test that a composite DAP model with LinearModel is restored into the curve-tree UI.
-    """
-    patched_models = {"GaussianModel": {}, "LorentzModel": {}, "SineModel": {}, "LinearModel": {}}
-    monkeypatch.setattr(mocked_client_with_dap.dap, "_available_dap_plugins", patched_models)
-
-    wf = create_widget(qtbot, Waveform, client=mocked_client_with_dap)
-    curve_tree = create_widget(qtbot, CurveTree, parent=None, waveform=wf)
-
-    curve = wf.plot(arg1="bpm4i")
-    wf.add_dap_curve(device_label=curve.name(), dap_name=["GaussianModel", "LinearModel"])
-
-    curve_tree.refresh_from_waveform()
-
-    device_row = curve_tree.tree.topLevelItem(0)
-    dap_child = device_row.child(0)
-    assert dap_child.dap_combo.fit_model_combobox.currentText() == "GaussianModel"
-    assert dap_child.composite_models == ["LinearModel"]
-    assert dap_child.composite_button.text() == "Composite (2)"
-
-
-def test_add_dap_row(curve_tree_fixture):
-    """
-    Test that add_dap_row creates a new DAP curve as a child of a device curve,
-    with the correct configuration and parent-child relationship.
-    """
-    curve_tree, wf = curve_tree_fixture
-
-    # Add a device curve first
-    device_row = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-    assert device_row.source == "device"
-    assert curve_tree.tree.topLevelItemCount() == 1
-    assert device_row.childCount() == 0
-
-    # Now add a DAP row to it
-    device_row.add_dap_row()
-
-    # Check that child was added
-    assert device_row.childCount() == 1
-    dap_child = device_row.child(0)
-
-    # Verify the DAP child has the correct configuration
-    assert dap_child.source == "dap"
-    assert dap_child.config.parent_label == device_row.config.label
-
-    # Check that the DAP inherits device name/entry from parent
-    assert dap_child.config.signal.device == "bpm4i"
-    assert dap_child.config.signal.signal == "bpm4i"
-
-    # Check that the item is in the curve_tree's all_items list
-    assert dap_child in curve_tree.all_items
-
-
-def test_remove_self_top_level(curve_tree_fixture):
-    """
-    Test that remove_self removes a top-level device row from the tree.
-    """
-    curve_tree, wf = curve_tree_fixture
-
-    # Add two device curves
-    row1 = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-    row2 = curve_tree.add_new_curve(device="bpm3a", signal="bpm3a")
-    assert curve_tree.tree.topLevelItemCount() == 2
-    assert len(curve_tree.all_items) == 2
-
-    # Remove the first row
-    row1.remove_self()
+def model(waveform):
+    """The staged settings of an empty waveform."""
+    return CurveSettingsModel(waveform, parent=waveform)
 
-    # Check that only one row remains and it's the correct one
-    assert curve_tree.tree.topLevelItemCount() == 1
-    assert curve_tree.tree.topLevelItem(0) == row2
-    assert len(curve_tree.all_items) == 1
-    assert curve_tree.all_items[0] == row2
-
-
-def test_remove_self_child(curve_tree_fixture):
-    """
-    Test that remove_self removes a child DAP row while preserving the parent device row.
-    """
-    curve_tree, wf = curve_tree_fixture
-
-    # Add a device curve and a DAP child
-    device_row = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-    device_row.add_dap_row()
-    dap_child = device_row.child(0)
-
-    assert curve_tree.tree.topLevelItemCount() == 1
-    assert device_row.childCount() == 1
-    assert len(curve_tree.all_items) == 2
-
-    # Remove the DAP child
-    dap_child.remove_self()
-
-    # Check that the parent device row still exists but has no children
-    assert curve_tree.tree.topLevelItemCount() == 1
-    assert device_row.childCount() == 0
-    assert len(curve_tree.all_items) == 1
-    assert curve_tree.all_items[0] == device_row
-
-
-def test_export_data_dap(curve_tree_fixture):
-    """
-    Test that export_data from a DAP row correctly includes parent relationship and DAP model.
-    """
-    curve_tree, wf = curve_tree_fixture
-
-    # Add a device curve with specific parameters
-    device_row = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-
-    # Add a DAP child
-    device_row.add_dap_row()
-    dap_child = device_row.child(0)
-
-    # Set a specific model in the DAP combobox
-    dap_child.dap_combo.fit_model_combobox.setCurrentText("GaussianModel")
-
-    # Export data from the DAP row
-    exported = dap_child.export_data()
-
-    # Check the exported data
-    assert exported["source"] == "dap"
-    assert exported["parent_label"] == "bpm4i-bpm4i"
-    assert exported["signal"]["device"] == "bpm4i"
-    assert exported["signal"]["signal"] == "bpm4i"
-    assert exported["signal"]["dap"] == "GaussianModel"
-    assert exported["label"] == "bpm4i-bpm4i-GaussianModel"
-
-
-def test_export_data_dap_with_linear_model(curve_tree_fixture):
-    """
-    Test that export_data serializes the optional LinearModel composite selection.
-    """
-    curve_tree, wf = curve_tree_fixture
-
-    device_row = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-    device_row.add_dap_row()
-    dap_child = device_row.child(0)
-
-    dap_child.dap_combo.fit_model_combobox.setCurrentText("GaussianModel")
-    dap_child.composite_models = ["LinearModel"]
-    dap_child._update_composite_button_text()
-
-    exported = dap_child.export_data()
-
-    assert exported["signal"]["dap"] == ["GaussianModel", "LinearModel"]
-    assert exported["label"] == "bpm4i-bpm4i-GaussianModel+LinearModel"
-    assert dap_child.composite_button.text() == "Composite (2)"
-
-
-def test_primary_model_change_removes_duplicate_composite_model(curve_tree_fixture):
-    """
-    Test that changing the primary model removes the same model from the composite extras.
-    """
-    curve_tree, wf = curve_tree_fixture
-
-    device_row = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-    device_row.add_dap_row()
-    dap_child = device_row.child(0)
-
-    dap_child.composite_models = ["LorentzModel", "LinearModel"]
-    dap_child.dap_combo.fit_model_combobox.setCurrentText("LorentzModel")
-
-    assert dap_child.composite_models == ["LinearModel"]
-    assert dap_child.composite_button.text() == "Composite (2)"
-
-
-def test_export_data_history_curve(curve_tree_fixture, scan_history_factory):
-    """
-    Test that export_data for a history curve row correctly serializes scan_number
-    and scan_id when a numeric scan is typed into the scan index combobox.
-    """
-    curve_tree, wf = curve_tree_fixture
-    # Inject two history scans into the waveform client
-    msgs = [
-        scan_history_factory(scan_id="hid1", scan_number=1),
-        scan_history_factory(scan_id="hid2", scan_number=2),
+
+@pytest.fixture
+def open_settings(qtbot, waveform):
+    """Open the curve settings of the waveform as it is by then."""
+
+    def _open() -> CurveSetting:
+        settings = create_widget(qtbot, CurveSetting, parent=None, target_widget=waveform)
+        settings.show()
+        qtbot.waitExposed(settings)
+        return settings
+
+    return _open
+
+
+@pytest.fixture
+def history(waveform, scan_history_factory):
+    """Two scans, 1 (hist1) and 2 (hist2), in the history of the waveform's client."""
+    messages = inject_scan_history(waveform, scan_history_factory, ("hist1", 1), ("hist2", 2))
+    for message in messages:
+        waveform.client.history._scan_numbers.append(message.scan_number)
+    return messages
+
+
+def labels(model) -> list[str]:
+    return [draft.label for draft in model.drafts]
+
+
+##################################################
+# Model
+##################################################
+
+
+def test_fit_model_names():
+    assert short_model_name("GaussianModel") == "Gaussian"
+    assert short_model_name("Model") == "Model"
+    assert fit_models(None) == []
+    assert fit_models("GaussianModel") == ["GaussianModel"]
+    assert fit_models(["GaussianModel", "LinearModel"]) == ["GaussianModel", "LinearModel"]
+
+
+def test_model_reads_curves_with_their_fits(waveform):
+    waveform.plot(arg1="bpm4i", dap="GaussianModel")
+    waveform.plot(arg1="bpm3a")
+    waveform.plot(x=[1, 2], y=[1, 2], label="custom", dap="GaussianModel")
+
+    model = CurveSettingsModel(waveform, parent=waveform)
+
+    assert [(draft.kind, draft.label) for draft in model.drafts] == [
+        ("device", "bpm4i-bpm4i"),
+        ("dap", FIT),
+        ("device", "bpm3a-bpm3a"),
+        ("custom", "custom"),
+        ("dap", "custom-GaussianModel"),
     ]
-    wf.client.history = ScanHistory(wf.client, False)
-    for m in msgs:
-        wf.client.history._scan_data[m.scan_id] = m
-        wf.client.history._scan_ids.append(m.scan_id)
-        wf.client.history._scan_numbers.append(m.scan_number)
-    wf.client.queue.scan_storage.current_scan = None
-
-    # Create a device row and select scan index "2"
-    device_row = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-    device_row.scan_index_combo.setCurrentText("2")
-
-    exported = device_row.export_data()
-    assert exported["source"] == "history"
-    assert exported["scan_number"] == 2
-    assert exported["scan_id"] == "hid2"
-    assert exported["label"] == "bpm4i-bpm4i-scan-2"
+    assert model.drafts[1].parent is model.drafts[0]
+    assert model.drafts[4].parent is model.drafts[3]
+    assert model.selected is model.drafts[0]
+    assert model.can_apply()
 
 
-def test_export_data_validates_a_typed_signal(curve_tree_fixture):
+def test_model_adds_curves_and_fits_to_the_waveform_only_when_applied(waveform, model):
+    curve = model.add_curve("bpm4i")
+    fit = model.add_fit(curve)
+    model.add_curve("bpm3a")
+    assert labels(model) == ["bpm4i-bpm4i", FIT, "bpm3a-bpm3a"]
+    assert waveform.curves == []
+
+    model.apply()
+
+    assert {curve.name() for curve in waveform.curves} == {"bpm4i-bpm4i", FIT, "bpm3a-bpm3a"}
+    assert waveform.get_curve(FIT).config.parent_label == "bpm4i-bpm4i"
+    assert waveform.get_curve(FIT).config.color == fit.config.color
+
+
+def test_new_curves_get_different_colors_beyond_ten_curves(waveform, model):
+    """Adding a curve to more than ten used to raise an IndexError."""
+    for _ in range(12):
+        model.add_curve("bpm4i")
+    assert len({draft.config.color for draft in model.drafts}) == 12
+
+
+def test_new_fits_of_a_curve_start_with_different_models(model):
+    curve = model.add_curve("bpm4i")
+    first, second = model.add_fit(curve), model.add_fit(curve)
+    assert first.models == ["GaussianModel"]
+    assert second.models != first.models
+    assert model.drafts == [curve, first, second]
+    assert model.can_apply()
+
+
+def test_remove_takes_the_fits_along_and_selects_the_neighbor(model):
+    first = model.add_curve("bpm4i")
+    fit = model.add_fit(first)
+    second = model.add_curve("bpm3a")
+
+    model.select(fit)
+    model.remove(fit)
+    assert model.selected is first
+
+    model.add_fit(first)
+    model.remove(first)
+    assert model.drafts == [second]
+    assert model.selected is second
+
+    model.remove(second)
+    assert model.selected is None
+
+
+def test_selected_curve_is_listed_whenever_the_model_changes(model):
+    """The editor reads the selected curve on each change, so a removed one must not be there."""
+    model.add_curve("bpm4i")
+    model.add_curve("bpm3a")
+    seen = []
+    model.changed.connect(lambda: seen.append(model.selected in model.drafts))
+    model.remove(model.selected)
+    assert seen == [True]
+
+
+def test_same_curve_twice_can_not_be_applied(model):
+    first = model.add_curve("bpm4i")
+    second = model.add_curve("bpm4i")
+    assert model.problem(first) == ""
+    assert model.problem(second) == "Already listed"
+    assert not model.can_apply()
+
+    model.set_source(second, "bpm3a", "bpm3a")
+    assert model.can_apply()
+
+
+@pytest.mark.parametrize(
+    "device, signal, problem",
+    [
+        ("", "", "Choose a device"),
+        ("nope", "nope", "nope is not a loaded device"),
+        ("bpm4i", "", "Choose a signal"),
+        ("bpm4i", "not_a_signal", "bpm4i has no signal not_a_signal"),
+    ],
+)
+def test_wrong_source_can_not_be_applied(model, device, signal, problem):
+    draft = model.add_curve("bpm4i")
+    model.set_source(draft, device, signal)
+    assert model.problem(draft) == problem
+    assert not model.can_apply()
+
+
+def test_unknown_fit_model_can_not_be_applied(model):
+    fit = model.add_fit(model.add_curve("bpm4i"))
+    model.set_models(fit, ["NopeModel"])
+    assert model.problem(fit) == "Unknown fit model NopeModel"
+    assert not model.can_apply()
+
+
+def test_plotted_curve_of_an_unloaded_device_does_not_block_other_changes(waveform):
+    waveform.plot(arg1="bpm4i")
+    model = CurveSettingsModel(waveform, parent=waveform)
+    waveform.dev.pop("bpm4i")
+
+    assert model.problem(model.drafts[0]) == "bpm4i is not a loaded device"
+    assert model.can_apply()
+    model.set_style(model.drafts[0], color="#123456")
+    model.apply()
+    assert waveform.get_curve("bpm4i-bpm4i").config.color == "#123456"
+
+
+def test_curve_of_an_earlier_scan(waveform, model, history):
+    draft = model.add_curve("bpm4i")
+    model.set_source(draft, "bpm4i", "bpm4i", "hist2", 2)
+    assert draft.label == "bpm4i-bpm4i-scan-2"
+    assert draft.subtitle == "scan 2"
+    assert model.can_apply()
+
+    model.apply()
+
+    config = waveform.get_curve("bpm4i-bpm4i-scan-2").config
+    assert (config.source, config.scan_id, config.scan_number) == ("history", "hist2", 2)
+
+
+def test_curve_of_an_earlier_scan_needs_recorded_data(model, history):
+    draft = model.add_curve("bpm4i")
+    model.set_source(draft, "bpm4i", "bpm4i", "99", None)
+    assert model.problem(draft) == "This scan is not in the history"
+    model.set_source(draft, "bpm3a", "bpm3a", "hist1", 1)
+    assert model.problem(draft) == "bpm3a was not recorded in scan 1"
+    model.set_source(draft, "bpm4i", "nope", "hist1", 1)
+    assert model.problem(draft) == "nope was not recorded in scan 1"
+    assert not model.can_apply()
+
+
+def test_history_curve_turned_live_leaves_no_history_curve_behind(waveform, history):
     """
-    A signal typed into the row that the device does not have is reported as such.
+    A history curve that is set to follow the live scan must leave the history curves of the
+    waveform. Otherwise their next refresh tries to fill a device curve and raises.
     """
-    curve_tree, _ = curve_tree_fixture
-    device_row = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-    device_row.entry_edit.setEditText("not_a_signal")
+    waveform.x_mode = "index"
+    curve = waveform.plot(device_y="bpm4i", signal_y="bpm4i", scan_id="hist1")
+    model = CurveSettingsModel(waveform, parent=waveform)
 
-    with pytest.raises(ValueError, match="'not_a_signal' not found in device 'bpm4i'"):
-        device_row.export_data()
+    model.set_source(model.drafts[0], "bpm4i", "bpm4i")
+    model.apply()
+    waveform._refresh_history_curves()
 
-
-def test_entry_validator_takes_device_and_signal_keywords(curve_tree_fixture):
-    """
-    The validator names its parameters like its callers do: device and signal.
-    """
-    curve_tree, _ = curve_tree_fixture
-    validator = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i").entry_validator
-
-    assert validator.validate_signal(device="bpm4i", signal="bpm4i") == "bpm4i"
-    assert validator.validate_signal(device="bpm4i") == "bpm4i"
-    assert validator.validate_signal("bpm4i", "bpm4i") == "bpm4i"
+    assert [curve.config.source for curve in waveform.curves] == ["device"]
+    assert waveform._history_curves == []
+    assert (curve.config.source, curve.config.scan_id) == ("history", "hist1")
 
 
-##################################################
-# Staging of edits (issue #1314)
-##################################################
+def test_edits_do_not_touch_the_plotted_curve(waveform, history):
+    """Cancel has to leave the plot as it was."""
+    curve = waveform.plot(device_y="bpm4i", signal_y="bpm4i", scan_id="hist1")
+    before = curve.config.model_dump()
+    model = CurveSettingsModel(waveform, parent=waveform)
+    draft = model.drafts[0]
+
+    model.set_color_map("viridis")
+    model.set_style(draft, color="#123456", pen_width=9, symbol=None)
+    model.set_source(draft, "bpm3a", "bpm3a")
+    model.set_x_axis("index")
+
+    assert curve.config.model_dump() == before
+    assert waveform.color_palette == "plasma"
+    assert waveform.x_mode == "auto"
 
 
-@pytest.fixture
-def history_curve_setting(qtbot, mocked_client, scan_history_factory):
-    """
-    A Waveform showing one history curve of scan 1 (two scans in history) and a CurveSetting
-    targeting it.
-    """
-    wf = create_widget(qtbot, Waveform, client=mocked_client)
-    history_msgs = inject_scan_history(wf, scan_history_factory, ("hist1", 1), ("hist2", 2))
-    # The scan index combobox lists scans by number, so register those as well.
-    for msg in history_msgs:
-        wf.client.history._scan_numbers.append(msg.scan_number)
-    wf.x_mode = "index"
-    history_curve = wf.plot(device_y="bpm4i", signal_y="bpm4i", scan_id="hist1")
-    curve_setting = create_widget(qtbot, CurveSetting, parent=None, target_widget=wf)
-    curve_setting.mode_combo.setCurrentText("index")
-    return curve_setting, wf, history_curve
-
-
-def test_switch_history_curve_to_live_keeps_history_refresh_working(history_curve_setting):
-    """
-    Regression for #1314: switching a history curve to 'live' and applying must not leave a
-    device-source curve behind in the Waveform's history tracking. Previously the settings row
-    edited the live curve's config in place, so the removed history curve turned into a
-    device curve that the next history refresh tried to fill, raising
-    "Source device do not allow custom data setting."
-    """
-    curve_setting, wf, history_curve = history_curve_setting
-    row = curve_setting.curve_manager.tree.topLevelItem(0)
-    assert row.scan_index_combo.scan_id == "hist1"
-
-    row.scan_index_combo.set_scan_id(None)  # select 'live'
-    curve_setting.accept_changes()
-
-    # The next history refresh (x-axis change, Apply again, ...) must not raise.
-    wf._refresh_history_curves()
-
-    assert [curve.config.source for curve in wf.curves] == ["device"]
-    assert wf._history_curves == []
-    # The removed history curve kept its own configuration.
-    assert history_curve.config.source == "history"
-    assert history_curve.config.scan_id == "hist1"
-
-
-def test_curve_settings_edits_do_not_touch_live_curve_config(history_curve_setting):
-    """
-    Edits in the curve tree are staged on a copy of each curve's config: changing the color,
-    renormalizing colors or exporting the rows must leave the plotted curve untouched until
-    the Waveform applies the exported configuration (also #1304, Cancel keeps color edits).
-    """
-    curve_setting, wf, history_curve = history_curve_setting
-    curve_manager = curve_setting.curve_manager
-    original_config = history_curve.config.model_dump()
-
-    row = curve_manager.tree.topLevelItem(0)
-    curve_manager.renormalize_colors()
-    row.color_button.set_color("#123456")
-    row.scan_index_combo.set_scan_id(None)  # select 'live'
-    curve_manager.export_all_curves()
-
-    assert history_curve.config.model_dump() == original_config
-
-
-##################################################
-# Apply keeps custom curves and DAP settings (issues #1302, #1303)
-##################################################
-
-
-def test_apply_keeps_custom_curves(qtbot, mocked_client_with_dap):
-    """
-    Regression for #1302: custom curves are not listed in the curve tree, but applying the
-    curve settings must keep them with their configuration, their data and their DAP fit.
-    """
-    wf = create_widget(qtbot, Waveform, client=mocked_client_with_dap)
-    wf.plot(arg1="bpm4i")
-    custom = wf.plot(
-        x=[1, 2, 3],
-        y=[4, 5, 6],
-        label="custom",
-        color="#ff0000",
-        pen_width=2,
-        pen_style="dash",
-        dap="GaussianModel",
+def test_apply_keeps_custom_curves(waveform):
+    """Custom curves can't be loaded from JSON, so they have to stay on the plot."""
+    waveform.plot(arg1="bpm4i")
+    custom = waveform.plot(
+        x=[1, 2, 3], y=[4, 5, 6], label="custom", pen_style="dash", dap="GaussianModel"
     )
-    custom_config = custom.config.model_dump()
-    curve_setting = create_widget(qtbot, CurveSetting, parent=None, target_widget=wf)
+    before = custom.config.model_dump()
+    model = CurveSettingsModel(waveform, parent=waveform)
 
-    curve_setting.accept_changes()
+    model.add_curve("bpm3a")
+    model.apply()
 
-    assert custom in wf.curves
-    assert custom.config.model_dump() == custom_config
-    x_data, y_data = custom.get_data()
-    assert list(x_data) == [1, 2, 3]
-    assert list(y_data) == [4, 5, 6]
-    assert sorted(c.name() for c in wf.curves) == ["bpm4i-bpm4i", "custom", "custom-GaussianModel"]
-    custom_dap = wf.get_curve("custom-GaussianModel")
-    assert custom_dap.config.parent_label == "custom"
-    assert custom_dap in wf._dap_curves
+    assert custom in waveform.curves
+    assert custom.config.model_dump() == before
+    assert [list(data) for data in custom.get_data()] == [[1, 2, 3], [4, 5, 6]]
+    fit = waveform.get_curve("custom-GaussianModel")
+    assert fit.config.parent_label == "custom"
+    assert fit in waveform._dap_curves
 
 
-def test_apply_keeps_dap_oversample_and_parameters(qtbot, mocked_client_with_dap):
-    """
-    Regression for #1303: applying an unrelated change in the curve settings must keep the
-    oversampling factor and the fit parameter overrides of a DAP curve.
-    """
-    wf = create_widget(qtbot, Waveform, client=mocked_client_with_dap)
-    wf.plot(arg1="bpm4i")
-    wf.add_dap_curve(
+def test_custom_curves_can_be_styled_and_removed(waveform):
+    first = waveform.plot(x=[1, 2], y=[1, 2], label="first")
+    waveform.plot(x=[1, 2], y=[1, 2], label="second", dap="GaussianModel")
+    model = CurveSettingsModel(waveform, parent=waveform)
+
+    model.set_style(model.drafts[0], color="#123456", symbol=None)
+    model.remove(model.drafts[1])
+    model.apply()
+
+    assert waveform.curves == [first]
+    assert first.config.color == first.config.symbol_color == "#123456"
+    assert first.opts["symbol"] is None
+
+
+def test_apply_keeps_oversampling_and_parameters_of_a_fit(waveform):
+    waveform.plot(arg1="bpm4i")
+    waveform.add_dap_curve(
         device_label="bpm4i-bpm4i",
         dap_name="GaussianModel",
         dap_oversample=3,
         dap_parameters={"amplitude": 1.0},
     )
-    dap_parameters = wf.get_curve("bpm4i-bpm4i-GaussianModel").config.signal.dap_parameters
-    assert dap_parameters
-    curve_setting = create_widget(qtbot, CurveSetting, parent=None, target_widget=wf)
+    parameters = waveform.get_curve(FIT).config.signal.dap_parameters
+    assert parameters
+    model = CurveSettingsModel(waveform, parent=waveform)
 
-    dap_row = curve_setting.curve_manager.tree.topLevelItem(0).child(0)
-    dap_row.color_button.set_color("#123456")  # an unrelated change
-    curve_setting.accept_changes()
+    model.set_style(model.drafts[1], color="#123456")
+    model.add_curve("bpm3a")  # loads all curves again
+    model.apply()
 
-    dap_curve = wf.get_curve("bpm4i-bpm4i-GaussianModel")
-    assert dap_curve.config.color == "#123456"
-    assert dap_curve.dap_oversample == 3
-    assert dap_curve.config.signal.dap_parameters == dap_parameters
+    fit = waveform.get_curve(FIT)
+    assert fit.config.color == "#123456"
+    assert fit.dap_oversample == 3
+    assert fit.config.signal.dap_parameters == parameters
 
 
-def test_dap_model_change_drops_parameters_but_keeps_oversample(qtbot, mocked_client_with_dap):
-    """
-    Fit parameter overrides belong to the selected model, so choosing another model drops them;
-    the oversampling factor does not depend on the model and is kept.
-    """
-    wf = create_widget(qtbot, Waveform, client=mocked_client_with_dap)
-    wf.plot(arg1="bpm4i")
-    wf.add_dap_curve(
+def test_another_fit_model_drops_parameters_but_keeps_oversampling(waveform):
+    """Parameters belong to the model they were chosen for, oversampling does not."""
+    waveform.plot(arg1="bpm4i")
+    waveform.add_dap_curve(
         device_label="bpm4i-bpm4i",
         dap_name="GaussianModel",
         dap_oversample=3,
         dap_parameters={"amplitude": 1.0},
     )
-    curve_tree = create_widget(qtbot, CurveTree, parent=None, waveform=wf)
-    dap_row = curve_tree.tree.topLevelItem(0).child(0)
+    model = CurveSettingsModel(waveform, parent=waveform)
 
-    dap_row.dap_combo.fit_model_combobox.setCurrentText("LorentzModel")
-    exported = dap_row.export_data()
+    model.set_models(model.drafts[1], ["LorentzModel"])
+    model.apply()
 
-    assert exported["signal"]["dap"] == "LorentzModel"
-    assert exported["signal"]["dap_oversample"] == 3
-    assert exported["signal"]["dap_parameters"] is None
-
-
-def test_curve_tree_is_a_grid_and_shows_the_start_of_long_names(curve_tree_fixture):
-    """The tree opts into the theme's grid rules, and narrow cells keep a name's start in view."""
-    curve_tree, _ = curve_tree_fixture
-    assert curve_tree.tree.property("variant") == "grid"
-
-    device_row = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-    device_row.add_dap_row()
-    dap_row = device_row.child(0)
-    for combo in (device_row.device_edit, device_row.entry_edit, dap_row.dap_combo):
-        assert combo.lineEdit().cursorPosition() == 0
+    signal = waveform.get_curve("bpm4i-bpm4i-LorentzModel").config.signal
+    assert signal.dap == "LorentzModel"
+    assert signal.dap_oversample == 3
+    assert signal.dap_parameters is None
 
 
-def test_curve_tree_rows_line_up_and_dap_rows_show_their_curve(curve_tree_fixture, qtbot):
-    """No branch strip and no indent: device and DAP rows start at the left edge, so the grid
-    lines run the full width and the delete buttons line up. A DAP row shows its nesting with a
-    connector in front of "Model"."""
-    curve_tree, _ = curve_tree_fixture
-    tree = curve_tree.tree
-    assert not tree.rootIsDecorated()
-    assert tree.indentation() == 0
+def test_fit_with_several_models(waveform, model):
+    fit = model.add_fit(model.add_curve("bpm4i"))
+    model.set_models(fit, ["GaussianModel", "GaussianModel", "LorentzModel"])
+    assert fit.title == "Gaussian + Gaussian + Lorentz fit"
 
-    device_row = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-    device_row.add_dap_row()
-    dap_row = device_row.child(0)
-    curve_tree.show()
-    qtbot.waitExposed(curve_tree)
+    model.apply()
 
-    device_cell = tree.visualRect(tree.indexFromItem(device_row, 0))
-    dap_cell = tree.visualRect(tree.indexFromItem(dap_row, 0))
-    assert device_cell.left() == dap_cell.left() == 0
-    assert device_row.delete_button.x() <= 8
-    assert dap_row.delete_button.x() == device_row.delete_button.x()
-    assert dap_row.label_widget.text().startswith(dap_row.DAP_CONNECTOR)
-    assert tree.isExpanded(tree.indexFromItem(device_row))
+    config = waveform.get_curve(f"{FIT}+GaussianModel+LorentzModel").config
+    assert fit_models(config.signal.dap) == ["GaussianModel", "GaussianModel", "LorentzModel"]
+    assert model.drafts[1].models == ["GaussianModel", "GaussianModel", "LorentzModel"]
 
 
-def _opaque_icon_colour(icon) -> str:
-    """The colour of the fully opaque pixels of an icon (the glyph without its antialiased rim)."""
-    image = icon.pixmap(20, 20).toImage()
-    for y in range(image.height()):
-        for x in range(image.width()):
-            colour = QColor(image.pixelColor(x, y))
-            if colour.alpha() == 255:
-                return colour.name()
-    raise AssertionError("icon has no opaque pixel")
+def test_style_changes_keep_the_plotted_data(waveform):
+    curve = waveform.plot(arg1="bpm4i")
+    curve.setData([1, 2, 3], [4, 5, 6])
+    model = CurveSettingsModel(waveform, parent=waveform)
+
+    model.set_style(model.drafts[0], pen_style="dash", pen_width=2, symbol="s", symbol_size=9)
+    model.apply()
+
+    assert waveform.curves == [curve]
+    assert list(curve.get_data()[1]) == [4, 5, 6]
+    assert (curve.config.pen_style, curve.config.pen_width) == ("dash", 2)
+    assert (curve.opts["symbol"], curve.opts["symbolSize"]) == ("s", 9)
 
 
-def test_curve_tree_icons_follow_theme_changes(curve_tree_fixture):
-    """Rows made before a theme switch repaint their add-DAP icon in the new text colour."""
-    curve_tree, _ = curve_tree_fixture
-    apply_theme("dark")
-    row = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-    for theme in ("light", "dark"):
-        apply_theme(theme)
-        fg = QApplication.instance().theme.colors["FG"].name()
-        assert _opaque_icon_colour(row.add_dap_button.icon()) == fg
+def test_color_map_colors_all_curves_but_later_choices_win(waveform, model):
+    first = model.add_curve("bpm4i")
+    model.add_curve("bpm3a")
+    before = [draft.config.color for draft in model.drafts]
+
+    model.set_color_map("viridis")
+    assert all(draft.config.color != old for draft, old in zip(model.drafts, before))
+    model.set_style(first, color="#123456")
+    second_color = model.drafts[1].config.color
+    model.apply()
+
+    assert waveform.color_palette == "viridis"
+    assert waveform.get_curve("bpm4i-bpm4i").config.color == "#123456"
+    assert waveform.get_curve("bpm3a-bpm3a").config.color == second_color
 
 
-def test_curve_tree_actions_column_fits_its_buttons(curve_tree_fixture, qtbot):
-    """The Actions column is as wide as its two buttons with a small gap, not wider."""
-    curve_tree, _ = curve_tree_fixture
-    tree = curve_tree.tree
-    device_row = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-    device_row.add_dap_row()
-    curve_tree.show()
-    qtbot.waitExposed(curve_tree)
+def test_list_keeps_its_order_and_selection_when_applied(waveform):
+    """The waveform puts reloaded curves behind custom ones, which must not shuffle the list."""
+    waveform.plot(arg1="bpm4i")
+    waveform.plot(x=[1, 2], y=[1, 2], label="custom")
+    model = CurveSettingsModel(waveform, parent=waveform)
+    model.add_curve("bpm3a")
 
-    header = tree.header()
-    buttons_right = device_row.add_dap_button.geometry().right() + 1
-    expected = max(device_row.actions_widget.sizeHint().width(), header.sectionSizeHint(0))
-    qtbot.waitUntil(lambda: tree.columnWidth(0) == expected, timeout=1000)
-    # The 4 px right gap and the cell's 1 px grid line, unless the title needs more
-    assert tree.columnWidth(0) - buttons_right <= max(5, header.sectionSizeHint(0) - buttons_right)
-    assert device_row.child(0).delete_button.x() == device_row.delete_button.x()
+    model.apply()
+
+    assert labels(model) == ["bpm4i-bpm4i", "custom", "bpm3a-bpm3a"]
+    assert model.selected is model.drafts[2]
+
+
+@pytest.mark.parametrize("mode", ["index", "timestamp", "auto"])
+def test_x_mode_is_applied(waveform, model, mode):
+    model.set_x_axis(mode)
+    model.apply()
+    assert waveform.x_mode == mode
+
+
+def test_x_device_is_applied(waveform, model):
+    model.set_x_axis("device")
+    assert model.x_axis_problem() == "Choose a device"
+    assert not model.can_apply()
+
+    model.set_x_axis("device", "samx", "samx")
+    assert model.can_apply()
+    model.apply()
+
+    assert (waveform.x_axis_mode["name"], waveform.x_axis_mode["entry"]) == ("samx", "samx")
+    assert (model.x_mode, model.x_device, model.x_signal) == ("device", "samx", "samx")
+
+
+##################################################
+# Widgets
+##################################################
+
+
+def test_empty_waveform_asks_for_a_device(open_settings):
+    settings = open_settings()
+    assert settings.empty_text.isVisible()
+    assert not settings.editor.isVisible()
+    assert settings.x_mode_buttons["auto"].isChecked()
+    assert not settings.device_x.isVisible()
+    assert settings.add_curve_field.styleSheet() == ""
+
+
+def test_typed_device_is_added_with_enter(open_settings, qtbot):
+    settings = open_settings()
+    field = settings.add_curve_field
+    for device in ("bpm4i", "bpm3a"):
+        QTest.keyClicks(field.lineEdit(), device)
+        QTest.keyClick(field.lineEdit(), Qt.Key.Key_Return)
+        qtbot.waitUntil(lambda: field.currentText() == "")
+    qtbot.wait(20)
+    assert labels(settings.model) == ["bpm4i-bpm4i", "bpm3a-bpm3a"]
+    assert settings.editor.isVisible()
+    assert not settings.empty_text.isVisible()
+
+
+def test_device_picked_from_the_suggestions_is_added_once(open_settings, qtbot):
+    """The completer writes its text into the field after it was chosen."""
+    settings = open_settings()
+    field = settings.add_curve_field
+    QTest.keyClicks(field.lineEdit(), "bpm4")
+    popup = field.completer().popup()
+    qtbot.waitUntil(popup.isVisible)
+    index = popup.model().index(0, 0)
+    device = index.data()
+    popup.setCurrentIndex(index)
+    QTest.keyClick(popup, Qt.Key.Key_Return)
+    qtbot.waitUntil(lambda: len(settings.model.drafts) == 1)
+    qtbot.wait(20)
+    assert [draft.device for draft in settings.model.drafts] == [device]
+    assert field.currentText() == ""
+
+
+def test_unknown_device_is_not_added(open_settings, qtbot):
+    settings = open_settings()
+    field = settings.add_curve_field
+    QTest.keyClicks(field.lineEdit(), "nope")
+    QTest.keyClick(field.lineEdit(), Qt.Key.Key_Return)
+    qtbot.wait(20)
+    assert settings.model.drafts == []
+    assert field.currentText() == "nope"
+    assert "red" in field.styleSheet()
+
+
+def test_list_shows_fits_below_their_curve_and_selects(waveform, open_settings):
+    waveform.plot(arg1="bpm4i", dap="GaussianModel")
+    waveform.plot(arg1="bpm3a")
+    settings = open_settings()
+    curve_list = settings.curve_list
+
+    assert [item.text(0) for item in curve_list.items()] == ["bpm4i", "Gaussian fit", "bpm3a"]
+    assert curve_list.topLevelItemCount() == 2
+    curve_list.setCurrentItem(curve_list.topLevelItem(0).child(0))
+    assert settings.model.selected.kind == "dap"
+    assert settings.editor.fit_box.isVisible()
+    assert not settings.editor.data_box.isVisible()
+    assert not settings.editor.add_fit_button.isVisible()
+
+    QTest.keyClick(curve_list, Qt.Key.Key_Delete)
+    assert [item.text(0) for item in curve_list.items()] == ["bpm4i", "bpm3a"]
+    assert curve_list.currentItem().text(0) == "bpm4i"
+
+
+def test_list_shows_problems(open_settings):
+    settings = open_settings()
+    settings.model.add_curve("bpm4i")
+    settings.model.add_curve("bpm4i")
+    first, second = settings.curve_list.items()
+    assert (first.problem, second.problem) == ("", "Already listed")
+    assert second.toolTip(0) == "Already listed"
+    assert settings.editor.subtitle.text() == "Already listed"
+
+
+def test_editor_changes_device_signal_and_scan(open_settings, waveform, history):
+    settings = open_settings()
+    draft = settings.model.add_curve("bpm4i")
+    editor = settings.editor
+
+    editor.device_combo.setCurrentText("bpm3a")
+    assert draft.label == "bpm3a-bpm3a"
+    editor.scan_combo.setCurrentText("2")
+    assert draft.label == "bpm3a-bpm3a-scan-2"
+    assert draft.config.scan_id == "hist2"
+    editor.scan_combo.setCurrentText("99")
+    assert settings.model.problem(draft) == "This scan is not in the history"
+    editor.scan_combo.setCurrentText("live")
+    assert draft.label == "bpm3a-bpm3a"
+    editor.signal_combo.setEditText("not_a_signal")
+    assert settings.model.problem(draft) == "bpm3a has no signal not_a_signal"
+
+
+def test_editor_shows_the_selected_curve_without_changing_it(open_settings, waveform, history):
+    waveform.plot(device_y="bpm4i", signal_y="bpm4i", scan_id="hist1")
+    waveform.plot(arg1="samx")
+    waveform.plot(arg1="bpm3a", dap="GaussianModel")
+    settings = open_settings()
+    before = [(draft.label, draft.config.model_dump()) for draft in settings.model.drafts]
+    for draft in [*settings.model.drafts, settings.model.drafts[0]]:
+        settings.model.select(draft)
+    assert settings.editor.scan_combo.currentText() == "1"
+    assert settings.editor.device_combo.currentText() == "bpm4i"
+    assert before == [(draft.label, draft.config.model_dump()) for draft in settings.model.drafts]
+
+
+def test_editor_changes_the_models_of_a_fit(open_settings, qtbot):
+    settings = open_settings()
+    settings.model.add_curve("bpm4i")
+    editor = settings.editor
+    qtbot.mouseClick(editor.add_fit_button, Qt.MouseButton.LeftButton)
+    fit = settings.model.selected
+    assert not editor.model_rows[0].remove_button.isVisible()
+
+    qtbot.mouseClick(editor.add_model_button, Qt.MouseButton.LeftButton)
+    assert len(fit.models) == len(editor.model_rows) == 2
+    editor.model_rows[1].combo.setCurrentText("GaussianModel")
+    assert fit.models == ["GaussianModel", "GaussianModel"]
+    qtbot.mouseClick(editor.model_rows[0].remove_button, Qt.MouseButton.LeftButton)
+    assert fit.models == ["GaussianModel"]
+    assert len(editor.model_rows) == 1
+
+
+def test_editor_changes_the_style(open_settings, qtbot):
+    settings = open_settings()
+    config = settings.model.add_curve("bpm4i").config
+    editor = settings.editor
+
+    qtbot.mouseClick(editor.swatches[3], Qt.MouseButton.LeftButton)
+    assert config.color == config.symbol_color == editor.swatches[3].color
+    assert [swatch.isChecked() for swatch in editor.swatches].index(True) == 3
+    qtbot.mouseClick(editor.line_buttons["dot"], Qt.MouseButton.LeftButton)
+    editor.width_spin.setValue(7)
+    qtbot.mouseClick(editor.symbol_buttons["s"], Qt.MouseButton.LeftButton)
+    editor.symbol_spin.setValue(9)
+    assert (config.pen_style, config.pen_width) == ("dot", 7)
+    assert (config.symbol, config.symbol_size) == ("s", 9)
+    assert [style for style, button in editor.line_buttons.items() if button.isChecked()] == ["dot"]
+
+    qtbot.mouseClick(editor.symbol_buttons[None], Qt.MouseButton.LeftButton)
+    assert config.symbol is None
+    assert not editor.symbol_spin.isEnabled()
+
+
+def test_x_device_fields(open_settings, qtbot, waveform):
+    settings = open_settings()
+    qtbot.mouseClick(settings.x_mode_buttons["device"], Qt.MouseButton.LeftButton)
+    assert settings.device_x.isVisible()
+    assert settings.x_hint.text() == "Choose a device"
+    assert not settings.can_apply()
+
+    settings.device_x.setCurrentText("samx")
+    assert (settings.model.x_device, settings.model.x_signal) == ("samx", "samx")
+    settings.accept_changes()
+    assert waveform.x_axis_mode["name"] == "samx"
+
+
+def test_refresh_reads_the_waveform_again(open_settings, waveform):
+    settings = open_settings()
+    waveform.x_mode = "samx"
+    waveform.plot(arg1="bpm4i")
+    settings.refresh()
+    assert settings.x_mode_buttons["device"].isChecked()
+    assert settings.device_x.currentText() == "samx"
+    assert settings.signal_x.get_signal_name() == "samx"
+    assert [item.text(0) for item in settings.curve_list.items()] == ["bpm4i"]
+
+
+def test_dialog_offers_ok_and_apply_only_for_valid_settings(qtbot, waveform):
+    waveform.show_curve_settings_popup()
+    dialog: SettingsDialog = waveform.curve_settings_dialog
+    model = dialog.widget.model
+    ok_button = dialog.button_box.button(dialog.button_box.StandardButton.Ok)
+
+    model.add_curve("bpm4i")
+    assert ok_button.isEnabled() and dialog.apply_button.isEnabled()
+    second = model.add_curve("bpm4i")
+    assert not ok_button.isEnabled() and not dialog.apply_button.isEnabled()
+    model.remove(second)
+
+    qtbot.mouseClick(dialog.apply_button, Qt.MouseButton.LeftButton)
+    assert [config["label"] for config in json.loads(waveform.curve_json)] == ["bpm4i-bpm4i"]
+    assert dialog.isVisible()
+    dialog.reject()
+
+
+def test_enter_in_a_field_does_not_close_the_dialog(qtbot, waveform):
+    waveform.show_curve_settings_popup()
+    dialog = waveform.curve_settings_dialog
+    settings = dialog.widget
+    settings.add_curve_field.setFocus()
+    event = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier)
+    settings.keyPressEvent(event)
+    assert event.isAccepted()
+    assert waveform.curve_settings_dialog is dialog
+    dialog.reject()
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_all_kinds_of_curves_can_be_painted(waveform, open_settings, qtbot, theme):
+    """Painting runs outside of any slot, so nothing else would report an error in it."""
+    apply_theme(theme)
+    waveform.plot(arg1="bpm4i", dap="GaussianModel")
+    waveform.plot(x=[1, 2], y=[1, 2], label="custom", symbol=None, pen_style="dashdot")
+    settings = open_settings()
+    settings.model.add_curve("bpm4i")
+    for draft in settings.model.drafts:
+        settings.model.select(draft)
+        assert not settings.grab().isNull()

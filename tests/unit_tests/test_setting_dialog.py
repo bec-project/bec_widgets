@@ -1,7 +1,7 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from qtpy.QtWidgets import QWidget
+from qtpy.QtWidgets import QDialogButtonBox, QWidget
 
 from bec_widgets.utils.settings_dialog import SettingsDialog, SettingWidget
 
@@ -94,3 +94,16 @@ def test_settings_dialog_apply_changes(settings_dialog, qtbot):
 
     dialog.apply_button.click()
     settings_widget.accept_changes.assert_called_once()
+
+
+def test_settings_dialog_offers_ok_and_apply_only_for_applicable_settings(settings_dialog):
+    dialog, _, _ = settings_dialog
+    ok_button = dialog.button_box.button(QDialogButtonBox.StandardButton.Ok)
+    assert ok_button.isEnabled()
+    assert dialog.apply_button.isEnabled()
+
+    for can_apply in (False, True):
+        dialog.widget.can_apply = lambda answer=can_apply: answer
+        dialog.widget.can_apply_changed.emit()
+        assert ok_button.isEnabled() is can_apply
+        assert dialog.apply_button.isEnabled() is can_apply

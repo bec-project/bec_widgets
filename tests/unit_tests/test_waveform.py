@@ -36,7 +36,9 @@ from bec_widgets.utils import error_popups
 from bec_widgets.utils.colors import apply_theme, get_accent_colors
 from bec_widgets.widgets.plots.plot_base import UIMode
 from bec_widgets.widgets.plots.waveform.curve import DeviceSignal
-from bec_widgets.widgets.plots.waveform.settings.curve_settings.curve_tree import CurveTree
+from bec_widgets.widgets.plots.waveform.settings.curve_settings.curve_settings_model import (
+    CurveSettingsModel,
+)
 from bec_widgets.widgets.plots.waveform.waveform import (
     DISPLAY_POINT_LIMIT,
     Waveform,
@@ -887,10 +889,10 @@ def test_accumulate_scans_overlays_previous_device_data(
     np.testing.assert_array_equal(second.get_data()[1], [3, 4])
 
     # Applying the curve configuration before these scans are saved keeps their snapshots.
-    tree = create_widget(qtbot, CurveTree, waveform=wf)
-    tree.refresh_from_waveform()
-    assert tree.tree.topLevelItemCount() == 2
-    tree.send_curve_json()
+    settings = CurveSettingsModel(wf, parent=wf)
+    assert {draft.label for draft in settings.drafts} == {saved.name(), "bpm4i-bpm4i", "reference"}
+    settings.add_curve("bpm3a")  # loads the configured curves again
+    settings.apply()
     assert overlays() == [first, second]
     live = wf.get_curve("bpm4i-bpm4i")
     live.setData([0, 1], [4, 5])
@@ -2399,13 +2401,10 @@ def test_show_curve_settings_popup(qtbot, mocked_client):
     assert wf.curve_settings_dialog.isVisible()
     assert curve_action.isChecked()
 
-    # add a new row to the curve tree
-    add_action = wf.curve_settings_dialog.widget.curve_manager.toolbar.components.get_action("add")
-    add_action.action.trigger()
-    add_action.action.trigger()
-    qtbot.wait(100)
-    # Check that the new row is added
-    assert wf.curve_settings_dialog.widget.curve_manager.tree.model().rowCount() == 2
+    settings = wf.curve_settings_dialog.widget
+    settings.model.add_curve("bpm4i")
+    settings.model.add_curve("bpm3a")
+    assert len(settings.curve_list.items()) == 2
 
     wf.curve_settings_dialog.close()
     assert wf.curve_settings_dialog is None

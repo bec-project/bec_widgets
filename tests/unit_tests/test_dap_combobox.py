@@ -94,4 +94,4 @@ def test_dap_combobox_invalid_manual_entry_highlighted(dap_combobox):
     dap_combobox.setCurrentText("GaussianModel")
 
     assert dap_combobox.is_valid_input is True
-    assert "transparent" in dap_combobox.styleSheet()
+    assert dap_combobox.styleSheet() == ""  # the border of the theme

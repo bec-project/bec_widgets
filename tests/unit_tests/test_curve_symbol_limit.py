@@ -249,3 +249,11 @@ def test_set_symbol_point_limit_hides_the_symbol_at_once(curve):
     assert curve.opts["symbol"] is None
     curve.set(symbol_point_limit=20)
     assert curve.opts["symbol"] == "o"
+
+
+def test_apply_config_without_a_symbol_hides_the_old_one(curve):
+    curve.setData([0, 1, 2], [0, 1, 2])
+    assert curve.opts["symbol"] is not None
+    curve.config.symbol = None
+    curve.apply_config()
+    assert curve.opts["symbol"] is None

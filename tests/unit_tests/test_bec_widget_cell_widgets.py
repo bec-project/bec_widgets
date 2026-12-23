@@ -27,10 +27,8 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from bec_widgets.tests.client_mocks import dap_plugin_message, mocked_client, mocked_client_with_dap
+from bec_widgets.tests.client_mocks import mocked_client
 from bec_widgets.utils.bec_widget import BECWidget
-from bec_widgets.widgets.plots.waveform.settings.curve_settings.curve_tree import CurveTree
-from bec_widgets.widgets.plots.waveform.waveform import Waveform
 
 from .conftest import create_widget
 
@@ -131,28 +129,6 @@ def test_inner_nested_view_close_releases_cell_widgets(qtbot, mocked_client):
     assert all(table.cellWidget(row, 0) is None for row in range(3))
 
 
-@inner_only
-def test_inner_curve_tree_close_then_relayout(qtbot, mocked_client_with_dap):
-    """Guard: CurveTree keeps BEC combo boxes in tree cells and removes its rows on cleanup."""
-    wf = create_widget(qtbot, Waveform, client=mocked_client_with_dap)
-    curve_tree = create_widget(qtbot, CurveTree, parent=None, waveform=wf)
-    first = curve_tree.add_new_curve(device="bpm4i", signal="bpm4i")
-    curve_tree.add_new_curve(device="samx", signal="samx")
-    first.add_dap_row()
-    cell_widgets = [
-        w
-        for w in (first.device_edit, first.entry_edit, first.scan_index_combo, first.color_button)
-        if isinstance(w, BECWidget)
-    ]
-    assert cell_widgets
-
-    curve_tree.close()
-    _flush_deferred_deletes()
-    curve_tree.tree.updateEditorGeometries()
-
-    assert not any(shiboken6.isValid(w) for w in cell_widgets)
-
-
 #####################################################################
 # Child-process wrappers (the tests that actually run in the suite)
 #####################################################################
@@ -163,7 +139,6 @@ def test_inner_curve_tree_close_then_relayout(qtbot, mocked_client_with_dap):
     [
         "test_inner_view_host_close_releases_cell_widgets",
         "test_inner_nested_view_close_releases_cell_widgets",
-        "test_inner_curve_tree_close_then_relayout",
     ],
 )
 def test_cell_widgets_survive_owner_cleanup(scenario):
