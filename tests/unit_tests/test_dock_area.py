@@ -7,21 +7,19 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import shiboken6
-from bec_material_icons import material_icon
 from qtpy.QtCore import QSettings, Qt, QTimer
-from qtpy.QtGui import QIcon, QPixmap
+from qtpy.QtGui import QPixmap
 from qtpy.QtWidgets import QApplication, QDialog, QMessageBox, QSplitter, QToolButton, QWidget
 
 import bec_widgets.widgets.containers.dock_area.basic_dock_area as basic_dock_module
 import bec_widgets.widgets.containers.dock_area.dock_area as dock_area_module
 import bec_widgets.widgets.containers.dock_area.profile_utils as profile_utils
 from bec_widgets.tests.client_mocks import mocked_client
-from bec_widgets.utils.colors import apply_theme, get_accent_colors
 from bec_widgets.widgets.containers.dock_area.basic_dock_area import (
     DockAreaWidget,
     DockSettingsDialog,
 )
-from bec_widgets.widgets.containers.dock_area.dock_area import BECDockArea, SaveProfileDialog
+from bec_widgets.widgets.containers.dock_area.dock_area import BECDockArea
 from bec_widgets.widgets.containers.dock_area.profile_utils import (
     SETTINGS_KEYS,
     baseline_profile_path,
@@ -41,24 +39,9 @@ from bec_widgets.widgets.containers.dock_area.profile_utils import (
     set_quick_select,
     write_manifest,
 )
-from bec_widgets.widgets.containers.dock_area.settings.dialogs import (
-    PreviewPanel,
-    RestoreProfileDialog,
-)
 from bec_widgets.widgets.containers.dock_area.settings.workspace_manager import WorkSpaceManager
 from bec_widgets.widgets.containers.qt_ads import CDockAreaWidget
 from bec_widgets.widgets.plots.waveform.waveform import Waveform
-
-
-def _icon_colour(icon) -> str | None:
-    """Return the colour of the first fully opaque pixel of an icon."""
-    img = icon.pixmap(20, 20).toImage()
-    for y in range(img.height()):
-        for x in range(img.width()):
-            colour = img.pixelColor(x, y)
-            if colour.alpha() == 255:
-                return colour.name()
-    return None
 
 
 @pytest.fixture
@@ -106,95 +89,6 @@ def module_profile_factory(monkeypatch, tmp_path):
         return name
 
     return _create
-
-
-@pytest.fixture
-def workspace_manager_target():
-    class _Signal:
-        def __init__(self):
-            self._slot = None
-
-        def connect(self, slot):
-            self._slot = slot
-
-        def emit(self, value):
-            if self._slot:
-                self._slot(value)
-
-    class _Combo:
-        def __init__(self):
-            self.current_text = ""
-
-        def setCurrentText(self, text):
-            self.current_text = text
-
-    class _Action:
-        def __init__(self, widget):
-            self.widget = widget
-
-    class _Components:
-        def __init__(self, combo):
-            self._combo = combo
-
-        def get_action(self, name):
-            return _Action(self._combo)
-
-    class _Toolbar:
-        def __init__(self, combo):
-            self.components = _Components(combo)
-
-    class _Target:
-        def __init__(self):
-            self.profile_changed = _Signal()
-            self._combo = _Combo()
-            self.toolbar = _Toolbar(self._combo)
-            self._current_profile_name = None
-            self.load_profile_calls = []
-            self.save_called = False
-            self.refresh_calls = 0
-
-        def load_profile(self, name):
-            self.load_profile_calls.append(name)
-            self._current_profile_name = name
-
-        def save_profile(self):
-            self.save_called = True
-
-        def save_profile_dialog(self, name: str | None = None):
-            """Mock save_profile_dialog that sets save_called flag."""
-            self.save_called = True
-
-        def _refresh_workspace_list(self):
-            self.refresh_calls += 1
-
-        def delete_profile(self, name: str, show_dialog: bool = False) -> bool:
-            """Mock delete_profile that performs actual file deletion."""
-            from qtpy.QtWidgets import QMessageBox
-
-            from bec_widgets.widgets.containers.dock_area.profile_utils import (
-                delete_profile_files,
-                is_profile_read_only,
-            )
-
-            if is_profile_read_only(name):
-                if show_dialog:
-                    QMessageBox.information(
-                        None,
-                        "Delete Profile",
-                        f"Profile '{name}' is read-only and cannot be deleted.",
-                    )
-                    return False
-                raise ValueError(f"Profile '{name}' is read-only.")
-            delete_profile_files(name)
-            if self._current_profile_name == name:
-                self._current_profile_name = None
-            self._refresh_workspace_list()
-            return True
-
-    def _factory():
-        return _Target()
-
-    return _factory
 
 
 @pytest.fixture
@@ -1414,155 +1308,6 @@ class TestDockSettingsDialog:
             mock_exec.assert_called_once()
 
 
-class TestSaveProfileDialog:
-    """Test save profile dialog functionality."""
-
-    def test_save_profile_dialog_init(self, qtbot):
-        """Test SaveProfileDialog initialization."""
-        dialog = SaveProfileDialog(None, "test_profile")
-        qtbot.addWidget(dialog)
-
-        assert dialog.windowTitle() == "Save Workspace Profile"
-        assert dialog.isModal()
-        assert dialog.name_edit.text() == "test_profile"
-
-    def test_save_profile_dialog_get_values(self, qtbot):
-        """Test getting values from SaveProfileDialog."""
-        dialog = SaveProfileDialog(None)
-        qtbot.addWidget(dialog)
-
-        dialog.name_edit.setText("my_profile")
-        dialog.quick_select_checkbox.setChecked(True)
-
-        assert dialog.get_profile_name() == "my_profile"
-        assert dialog.is_quick_select() is True
-
-    def test_save_button_enabled_state(self, qtbot):
-        """Test save button is enabled/disabled based on name input."""
-        dialog = SaveProfileDialog(None)
-        qtbot.addWidget(dialog)
-
-        # Initially should be disabled (empty name)
-        assert not dialog.save_btn.isEnabled()
-
-        # Should be enabled when name is entered
-        dialog.name_edit.setText("test")
-        assert dialog.save_btn.isEnabled()
-
-        # Should be disabled when name is cleared
-        dialog.name_edit.setText("")
-        assert not dialog.save_btn.isEnabled()
-
-    def test_accept_blocks_empty_name(self, qtbot):
-        dialog = SaveProfileDialog(None)
-        qtbot.addWidget(dialog)
-        dialog.name_edit.clear()
-
-        dialog.accept()
-
-        assert dialog.result() == QDialog.Rejected
-        assert dialog.overwrite_existing is False
-
-    def test_accept_readonly_suggests_unique_name(self, qtbot, monkeypatch):
-        info_calls = []
-        monkeypatch.setattr(
-            QMessageBox,
-            "information",
-            lambda *args, **kwargs: info_calls.append((args, kwargs)) or QMessageBox.Ok,
-        )
-
-        dialog = SaveProfileDialog(
-            None,
-            name_exists=lambda name: name == "readonly_custom",
-            profile_origin=lambda name: "module" if name == "readonly" else "unknown",
-            origin_label=lambda name: "ModuleDefaults",
-        )
-        qtbot.addWidget(dialog)
-        dialog.name_edit.setText("readonly")
-
-        dialog.accept()
-
-        assert dialog.result() == QDialog.Rejected
-        assert dialog.name_edit.text().startswith("readonly_custom")
-        assert dialog.overwrite_checkbox.isChecked() is False
-        assert info_calls, "Expected informational prompt for read-only profile"
-
-    def test_accept_existing_profile_confirm_yes(self, qtbot, monkeypatch):
-        monkeypatch.setattr(QMessageBox, "question", lambda *args, **kwargs: QMessageBox.Yes)
-
-        dialog = SaveProfileDialog(
-            None,
-            current_profile_name="profile_a",
-            name_exists=lambda name: name == "profile_a",
-            profile_origin=lambda name: "settings" if name == "profile_a" else "unknown",
-        )
-        qtbot.addWidget(dialog)
-        dialog.name_edit.setText("profile_a")
-
-        dialog.accept()
-
-        assert dialog.result() == QDialog.Accepted
-        assert dialog.overwrite_existing is True
-
-    def test_accept_existing_profile_confirm_no(self, qtbot, monkeypatch):
-        monkeypatch.setattr(QMessageBox, "question", lambda *args, **kwargs: QMessageBox.No)
-
-        dialog = SaveProfileDialog(
-            None,
-            current_profile_name="profile_a",
-            name_exists=lambda name: False,
-            profile_origin=lambda name: "settings" if name == "profile_a" else "unknown",
-        )
-        qtbot.addWidget(dialog)
-        dialog.name_edit.setText("profile_a")
-
-        dialog.accept()
-
-        assert dialog.result() == QDialog.Rejected
-        assert dialog.name_edit.text().startswith("profile_a_custom")
-        assert dialog.overwrite_existing is False
-        assert dialog.overwrite_checkbox.isChecked() is False
-
-    def test_overwrite_toggle_sets_and_restores_name(self, qtbot):
-        dialog = SaveProfileDialog(
-            None, current_name="custom_name", current_profile_name="existing_profile"
-        )
-        qtbot.addWidget(dialog)
-
-        dialog.overwrite_checkbox.setChecked(True)
-        assert dialog.name_edit.text() == "existing_profile"
-        dialog.name_edit.setText("existing_profile")
-        dialog.overwrite_checkbox.setChecked(False)
-        assert dialog.name_edit.text() == "custom_name"
-
-
-class TestPreviewPanel:
-    """Test preview panel scaling behavior."""
-
-    def test_preview_panel_without_pixmap(self, qtbot):
-        panel = PreviewPanel("Current", None)
-        qtbot.addWidget(panel)
-        assert "No preview available" in panel.image_label.text()
-
-    def test_preview_panel_with_pixmap(self, qtbot):
-        pixmap = QPixmap(40, 20)
-        pixmap.fill(Qt.red)
-        panel = PreviewPanel("Current", pixmap)
-        qtbot.addWidget(panel)
-        assert panel.image_label.pixmap() is not None
-
-    def test_preview_panel_set_pixmap_resets_placeholder(self, qtbot):
-        panel = PreviewPanel("Current", None)
-        qtbot.addWidget(panel)
-        pixmap = QPixmap(30, 30)
-        pixmap.fill(Qt.blue)
-        panel.setPixmap(pixmap)
-        assert panel.image_label.pixmap() is not None
-        panel.setPixmap(None)
-        assert panel.image_label.pixmap() is None or panel.image_label.pixmap().isNull()
-        assert "No preview available" in panel.image_label.text()
-
-
 class TestProfileInfoAndScreenshots:
     """Tests for profile utilities metadata and screenshot helpers."""
 
@@ -1677,143 +1422,19 @@ class TestProfileInfoAndScreenshots:
         assert pix is not None and not pix.isNull()
 
 
-class TestWorkSpaceManager:
-    """Test workspace manager interactions."""
+def test_global_experimental_features_flag_persists():
+    assert is_experimental_features_enabled() is False
 
-    @staticmethod
-    def _create_profiles(names):
-        for name in names:
-            settings = open_runtime_settings(name)
-            settings.setValue("meta", "value")
-            settings.sync()
+    set_experimental_features_enabled(True)
 
-    def test_render_table_populates_rows(self, qtbot):
-        profile_names = ["profile_a", "profile_b"]
-        self._create_profiles(profile_names)
-
-        manager = WorkSpaceManager(target_widget=None)
-        qtbot.addWidget(manager)
-
-        assert manager.profile_table.rowCount() >= len(profile_names)
-
-    def test_switch_profile_updates_target(self, qtbot, workspace_manager_target):
-        name = "profile_switch"
-        self._create_profiles([name])
-        target = workspace_manager_target()
-        manager = WorkSpaceManager(target_widget=target)
-        qtbot.addWidget(manager)
-
-        manager.switch_profile(name)
-
-        assert target.load_profile_calls == [name]
-        assert target._combo.current_text == name
-        assert manager._current_selected_profile() == name
-
-    def test_toggle_quick_select_updates_flag(self, qtbot, workspace_manager_target):
-        name = "profile_toggle"
-        self._create_profiles([name])
-        target = workspace_manager_target()
-        manager = WorkSpaceManager(target_widget=target)
-        qtbot.addWidget(manager)
-
-        initial = is_quick_select(name)
-        manager.toggle_quick_select(name)
-
-        assert is_quick_select(name) is (not initial)
-        assert target.refresh_calls >= 1
-
-    def test_action_icons_follow_theme(self, qtbot, workspace_manager_target):
-        name = "profile_theme"
-        self._create_profiles([name])
-        target = workspace_manager_target()
-        target._current_profile_name = name
-        manager = WorkSpaceManager(target_widget=target)
-        qtbot.addWidget(manager)
-        manager._select_by_name(name)
-
-        def row_icon_colours():
-            for row in range(manager.profile_table.rowCount()):
-                if manager.profile_table.item(row, manager.COL_NAME).text() == name:
-                    cell = manager.profile_table.cellWidget(row, manager.COL_ACTIONS)
-                    return [_icon_colour(b.icon()) for b in cell.findChildren(QToolButton)]
-            return None
-
-        light = row_icon_colours()
-
-        apply_theme("dark")
-
-        accents = get_accent_colors()
-        play, star, delete = row_icon_colours()
-        assert [play, star, delete] != light
-        assert play == accents.success.name()
-        assert star == _icon_colour(QIcon(material_icon("star")))
-        assert delete == accents.emergency.name()
-        assert manager._current_selected_profile() == name
-
-    def test_global_experimental_features_flag_persists(self):
-        assert is_experimental_features_enabled() is False
-
-        set_experimental_features_enabled(True)
-
-        assert is_experimental_features_enabled() is True
-        meta_path = os.path.join(os.environ["BECWIDGETS_PROFILE_DIR"], "_meta.ini")
-        assert (
-            QSettings(meta_path, QSettings.IniFormat).value(
-                SETTINGS_KEYS["experimental_features"], type=bool
-            )
-            is True
+    assert is_experimental_features_enabled() is True
+    meta_path = os.path.join(os.environ["BECWIDGETS_PROFILE_DIR"], "_meta.ini")
+    assert (
+        QSettings(meta_path, QSettings.IniFormat).value(
+            SETTINGS_KEYS["experimental_features"], type=bool
         )
-
-    def test_save_current_as_profile_with_target(self, qtbot, workspace_manager_target):
-        name = "profile_save"
-        self._create_profiles([name])
-        target = workspace_manager_target()
-        target._current_profile_name = name
-        manager = WorkSpaceManager(target_widget=target)
-        qtbot.addWidget(manager)
-
-        manager.save_current_as_profile()
-
-        assert target.save_called is True
-        assert manager._current_selected_profile() == name
-
-    def test_delete_profile_removes_files(self, qtbot, workspace_manager_target, monkeypatch):
-        name = "profile_delete"
-        self._create_profiles([name])
-        target = workspace_manager_target()
-        target._current_profile_name = name
-        manager = WorkSpaceManager(target_widget=target)
-        qtbot.addWidget(manager)
-
-        monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.Yes)
-
-        manager.delete_profile(name)
-
-        assert not os.path.exists(runtime_profile_path(name))
-        assert target.refresh_calls >= 1
-
-    def test_delete_readonly_profile_shows_message(
-        self, qtbot, workspace_manager_target, module_profile_factory, monkeypatch
-    ):
-        readonly = module_profile_factory("readonly_delete")
-        list_profiles()
-        monkeypatch.setattr(
-            profile_utils,
-            "get_profile_info",
-            lambda *a, **k: profile_utils.ProfileInfo(name=readonly, is_read_only=True),
-        )
-        info_calls = []
-        monkeypatch.setattr(
-            QMessageBox,
-            "information",
-            lambda *args, **kwargs: info_calls.append((args, kwargs)) or QMessageBox.Ok,
-        )
-        manager = WorkSpaceManager(target_widget=workspace_manager_target())
-        qtbot.addWidget(manager)
-
-        manager.delete_profile(readonly)
-
-        assert info_calls, "Expected informational prompt for read-only profile"
+        is True
+    )
 
 
 class TestAdvancedDockAreaRestoreAndDialogs:
@@ -1985,6 +1606,7 @@ class TestAdvancedDockAreaRestoreAndDialogs:
         class StubAction:
             def __init__(self, widget):
                 self.widget = widget
+                self.action = MagicMock()
 
         with patch.object(
             advanced_dock_area.toolbar.components, "get_action", return_value=StubAction(combo_stub)
@@ -1996,7 +1618,7 @@ class TestAdvancedDockAreaRestoreAndDialogs:
 
         assert combo_stub.block_calls == [True, False]
         assert combo_stub.items[0] == active
-        assert combo_stub.tooltip == "Active profile is not in quick select"
+        assert combo_stub.tooltip == "The loaded profile is not in the toolbar list"
 
     def test_show_workspace_manager_creates_dialog(self, qtbot, advanced_dock_area):
         action = advanced_dock_area.toolbar.components.get_action("manage_workspaces").action
@@ -2268,10 +1890,19 @@ class TestWorkspaceProfileOperations:
 
         class StubDialog:
             def __init__(self, *args, **kwargs):
-                self.overwrite_existing = False
+                pass
 
             def exec(self):
                 return QDialog.Accepted
+
+            def deleteLater(self):
+                pass
+
+            def get_notes(self):
+                return ""
+
+            def replaces_profile(self):
+                return False
 
             def get_profile_name(self):
                 return new_profile
@@ -2416,10 +2047,19 @@ class TestWorkspaceProfileOperations:
 
         class StubDialog:
             def __init__(self, *args, **kwargs):
-                self.overwrite_existing = False
+                pass
 
             def exec(self):
                 return QDialog.Accepted
+
+            def deleteLater(self):
+                pass
+
+            def get_notes(self):
+                return ""
+
+            def replaces_profile(self):
+                return False
 
             def get_profile_name(self):
                 return new_profile

@@ -9,6 +9,7 @@ Policy:
 - Bundled read-only baselines are discovered in BW core profiles and plugin
   bec_widgets/profiles but never written to.
 - Lookup order when reading: runtime → settings baseline → app or plugin bundled baseline.
+- Deleted profiles are kept for a while in <base_path>/profiles/_trash, see profile_trash.
 - Legacy settings paths profiles/{default,user} are read through a thin segment
   alias layer and copied to the canonical location on first access.
 """
@@ -30,7 +31,6 @@ from qtpy.QtCore import QByteArray, QDateTime, QSettings, QTimeZone
 from qtpy.QtGui import QPixmap
 from qtpy.QtWidgets import QApplication
 
-from bec_widgets.utils.name_utils import sanitize_namespace
 from bec_widgets.widgets.containers.qt_ads import CDockWidget
 
 logger = bec_logger.logger
@@ -119,7 +119,7 @@ def plugin_profiles_dir() -> str | None:
     return None
 
 
-def _settings_profiles_root() -> str:
+def settings_profiles_root() -> str:
     """
     Resolve the writable profiles root provided by the BEC client.
 
@@ -148,7 +148,7 @@ def _profiles_dir(segment: str, namespace: str | None) -> str:
     Returns:
         str: Absolute directory path for the requested segment/namespace pair.
     """
-    base = os.path.join(_settings_profiles_root(), segment)
+    base = os.path.join(settings_profiles_root(), segment)
     ns = slugify.slugify(namespace, separator="_") if namespace else None
     path = os.path.expanduser(os.path.join(base, ns) if ns else base)
     os.makedirs(path, exist_ok=True)
@@ -421,41 +421,119 @@ def profile_origin_display(name: str, namespace: str | None = None) -> str | Non
     return None
 
 
-def delete_profile_files(name: str, namespace: str | None = None) -> bool:
+def existing_profile_files(name: str, namespace: str | None = None) -> list[Path]:
     """
-    Delete the profile files from the writable settings directories.
+    List every writable file of a profile, including the ones read through fallbacks.
 
     Args:
         name (str): Profile name without extension.
-        namespace (str | None, optional): Namespace label scoped to the profile. Defaults
-            to ``None``.
+        namespace (str | None, optional): Namespace label. Defaults to ``None``.
 
     Returns:
-        bool: ``True`` if at least one file was removed.
+        list[Path]: Existing runtime and baseline files.
     """
-    read_only = is_profile_read_only(name, namespace)
+    candidates = runtime_profile_candidates(name, namespace)
+    candidates += baseline_profile_candidates(name, namespace)
+    return [Path(path) for path in dict.fromkeys(candidates) if os.path.exists(path)]
 
-    removed = False
-    # Always allow removing runtime copies; keep baseline copies for read-only origins.
-    for path in set(runtime_profile_candidates(name, namespace)):
-        try:
-            os.remove(path)
-            removed = True
-        except FileNotFoundError:
-            continue
 
-    if not read_only:
-        for path in set(baseline_profile_candidates(name, namespace)):
-            try:
-                os.remove(path)
-                removed = True
-            except FileNotFoundError:
-                continue
+def unique_profile_name(name: str, suffix: str, namespace: str | None = None) -> str:
+    """
+    Find a free profile name: ``<name>_<suffix>``, ``<name>_<suffix>_2`` and so on.
 
-    if removed and get_last_profile(namespace) == name:
-        set_last_profile(None, namespace)
+    Args:
+        name (str): Name to start from.
+        suffix (str): Word to append.
+        namespace (str | None, optional): Namespace label. Defaults to ``None``.
 
-    return removed
+    Returns:
+        str: A name that no profile has.
+    """
+    base = f"{name}_{suffix}"
+    candidate, counter = base, 2
+    while profile_origin(candidate, namespace) != "unknown":
+        candidate, counter = f"{base}_{counter}", counter + 1
+    return candidate
+
+
+def is_same_profile(name: str, other: str, namespace: str | None = None) -> bool:
+    """
+    Check whether two names stand for the same files.
+
+    On a file system that ignores case, "Alignment" and "alignment" are one profile.
+
+    Args:
+        name (str): Profile name without extension.
+        other (str): Profile name without extension.
+        namespace (str | None, optional): Namespace label. Defaults to ``None``.
+
+    Returns:
+        bool: ``True`` if both names lead to the same files.
+    """
+    if name == other:
+        return True
+    if name.lower() != other.lower():
+        return False
+    other_files = existing_profile_files(other, namespace)
+    return any(
+        path.samefile(other_path)
+        for path, other_path in zip(existing_profile_files(name, namespace), other_files)
+    )
+
+
+def rename_profile_files(name: str, new_name: str, namespace: str | None = None) -> None:
+    """
+    Give a profile another name.
+
+    Args:
+        name (str): Profile name without extension.
+        new_name (str): The new name.
+        namespace (str | None, optional): Namespace label. Defaults to ``None``.
+
+    Raises:
+        ValueError: If the profile is read-only or has no files, or if the new name is taken.
+    """
+    if is_profile_read_only(name, namespace):
+        raise ValueError(f"Profile '{name}' is read-only and cannot be renamed.")
+    files = existing_profile_files(name, namespace)
+    if not files:
+        raise ValueError(f"Profile '{name}' does not exist.")
+    if profile_origin(new_name, namespace) != "unknown" and not is_same_profile(
+        name, new_name, namespace
+    ):
+        raise ValueError(f"A profile named '{new_name}' already exists.")
+    # Fallback files are renamed too, otherwise the old name would come back from them
+    for path in files:
+        path.rename(path.with_name(f"{new_name}.ini"))
+    replace_last_profile(name, new_name, namespace)
+
+
+def copy_profile_files(name: str, new_name: str, namespace: str | None = None) -> None:
+    """
+    Copy a profile as it was last used, to the runtime and the baseline files of a new one.
+
+    Args:
+        name (str): Name of the profile to copy. It may be a read-only one.
+        new_name (str): Name of the new profile.
+        namespace (str | None, optional): Namespace label. Defaults to ``None``.
+
+    Raises:
+        ValueError: If the profile has no files, or if the new name is taken.
+    """
+    if profile_origin(new_name, namespace) != "unknown":
+        raise ValueError(f"A profile named '{new_name}' already exists.")
+    files = existing_profile_files(name, namespace)
+    if not files:
+        raise ValueError(f"Profile '{name}' does not exist.")
+    for target in (
+        runtime_profile_path(new_name, namespace),
+        baseline_profile_path(new_name, namespace),
+    ):
+        shutil.copyfile(files[0], target)
+        settings = QSettings(target, QSettings.IniFormat)
+        settings.setValue(SETTINGS_KEYS["created_at"], now_iso_utc())
+        settings.setValue(SETTINGS_KEYS["is_quick_select"], True)
+        settings.sync()
 
 
 SETTINGS_KEYS = {
@@ -468,6 +546,8 @@ SETTINGS_KEYS = {
     "experimental_features": "app/experimental_features",
     "screenshot": "profile/screenshot",
     "screenshot_at": "profile/screenshot_at",
+    "saved_at": "profile/saved_at",
+    "notes": "profile/notes",
     "last_profile": "app/last_profile",
 }
 
@@ -583,7 +663,7 @@ def _app_settings() -> QSettings:
     Returns:
         QSettings: Handle to the ``_meta.ini`` metadata store under the profiles root.
     """
-    return QSettings(os.path.join(_settings_profiles_root(), "_meta.ini"), QSettings.IniFormat)
+    return QSettings(os.path.join(settings_profiles_root(), "_meta.ini"), QSettings.IniFormat)
 
 
 def _last_profile_key(namespace: str | None, instance: str | None = None) -> str:
@@ -662,6 +742,28 @@ def set_last_profile(
         s.setValue(key, name)
     else:
         s.remove(key)
+
+
+def replace_last_profile(name: str, new_name: str | None, namespace: str | None = None) -> None:
+    """
+    Update every last-used entry of a namespace that points to a renamed or deleted profile.
+
+    Args:
+        name (str): The name the entries hold now.
+        new_name (str | None): The name to store instead, or ``None`` to clear the entries.
+        namespace (str | None, optional): Namespace label. Defaults to ``None``.
+    """
+    s = _app_settings()
+    namespace_key = _last_profile_key(namespace)
+    for key in s.allKeys():
+        if key != namespace_key and not key.startswith(f"{namespace_key}@"):
+            continue
+        if s.value(key, "", type=str) != name:
+            continue
+        if new_name:
+            s.setValue(key, new_name)
+        else:
+            s.remove(key)
 
 
 def is_experimental_features_enabled() -> bool:
@@ -843,14 +945,13 @@ def restore_runtime_from_baseline(name: str, namespace: str | None = None) -> No
     if not src:
         return
     dst = runtime_profile_path(name, namespace)
-    preserve_quick_select = is_quick_select(name, namespace)
+    quick_select = is_quick_select(name, namespace)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     shutil.copyfile(src, dst)
     s = open_runtime_settings(name, namespace)
     if not s.value(SETTINGS_KEYS["created_at"], ""):
         s.setValue(SETTINGS_KEYS["created_at"], now_iso_utc())
-    if preserve_quick_select:
-        s.setValue(SETTINGS_KEYS["is_quick_select"], True)
+    s.setValue(SETTINGS_KEYS["is_quick_select"], quick_select)
 
 
 def is_quick_select(name: str, namespace: str | None = None) -> bool:
@@ -883,6 +984,60 @@ def set_quick_select(name: str, enabled: bool, namespace: str | None = None) -> 
     """
     s = open_runtime_settings(name, namespace)
     s.setValue(SETTINGS_KEYS["is_quick_select"], bool(enabled))
+
+
+def set_profile_notes(name: str, notes: str, namespace: str | None = None) -> None:
+    """
+    Store the description of a profile.
+
+    It goes to the runtime and the baseline copy, so that reverting the layout keeps it.
+
+    Args:
+        name(str): Profile name without extension.
+        notes(str): The description. An empty string removes it.
+        namespace(str | None, optional): Namespace label. Defaults to ``None``.
+    """
+    stores = [open_runtime_settings(name, namespace)]
+    if has_baseline(name, namespace):
+        stores.append(open_baseline_settings(name, namespace))
+    for settings in stores:
+        if notes:
+            settings.setValue(SETTINGS_KEYS["notes"], notes)
+        else:
+            settings.remove(SETTINGS_KEYS["notes"])
+
+
+def has_baseline(name: str, namespace: str | None = None) -> bool:
+    """
+    Check whether there is a saved layout that the profile can be reverted to.
+
+    Args:
+        name(str): Profile name without extension.
+        namespace(str | None, optional): Namespace label. Defaults to ``None``.
+
+    Returns:
+        bool: True if the profile has a baseline copy.
+    """
+    return any(os.path.exists(path) for path in baseline_profile_candidates(name, namespace))
+
+
+def baseline_saved_at(name: str, namespace: str | None = None) -> str:
+    """
+    Tell when the layout that a profile can be reverted to was saved.
+
+    Args:
+        name(str): Profile name without extension.
+        namespace(str | None, optional): Namespace label. Defaults to ``None``.
+
+    Returns:
+        str: ISO 8601 UTC timestamp, or an empty string if there is no saved layout.
+    """
+    settings = _existing_baseline_settings(name, namespace)
+    if settings is None:
+        return ""
+    saved_at = settings.value(SETTINGS_KEYS["saved_at"], "", type=str)
+    # Profiles of older versions do not hold the time
+    return saved_at or _file_modified_iso(settings.fileName())
 
 
 def list_quick_profiles(namespace: str | None = None) -> list[str]:
@@ -1052,7 +1207,7 @@ def get_profile_info(name: str, namespace: str | None = None) -> ProfileInfo:
     return ProfileInfo(
         name=name,
         author=author,
-        notes=s.value("profile/notes", "", type=str) or "",
+        notes=s.value(SETTINGS_KEYS["notes"], "", type=str) or "",
         created=created,
         modified=modified,
         is_quick_select=is_quick_select(name, namespace),

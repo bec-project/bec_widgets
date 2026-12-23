@@ -1,333 +1,294 @@
+"""Dialogs to save, rename, duplicate and revert dock area profiles."""
+
 from __future__ import annotations
 
-from typing import Callable, Literal
-
 from qtpy.QtCore import Qt
-from qtpy.QtGui import QPixmap
+from qtpy.QtGui import QPalette, QPixmap
 from qtpy.QtWidgets import (
     QCheckBox,
     QDialog,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QPushButton,
-    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 
 from bec_widgets import SafeSlot
+from bec_widgets.widgets.containers.dock_area.profile_utils import (
+    get_profile_info,
+    is_profile_read_only,
+    profile_origin,
+    unique_profile_name,
+)
+from bec_widgets.widgets.containers.dock_area.settings.profile_names import (
+    NameMode,
+    check_profile_name,
+)
+from bec_widgets.widgets.containers.dock_area.settings.profile_ui import (
+    HintLine,
+    PreviewPanel,
+    absolute_time,
+    relative_time,
+)
+from bec_widgets.widgets.progress.stage_bar import Tone
+
+
+def _button(text: str, variant: str, parent: QWidget) -> QPushButton:
+    button = QPushButton(text, parent)
+    button.setProperty("variant", variant)
+    return button
 
 
 class SaveProfileDialog(QDialog):
-    """Dialog for saving workspace profiles with quick select option."""
+    """
+    Asks for the name of a profile to save, rename or duplicate.
+
+    The name is checked while typing. What confirming it does, and why it cannot be used, is
+    written below the field.
+
+    Args:
+        parent(QWidget | None): Parent widget.
+        mode(NameMode): Save the layout on screen, or rename or duplicate a profile.
+        namespace(str | None): Namespace of the profiles.
+        original(str | None): The profile to rename or duplicate.
+        current(str | None): The profile that is loaded.
+        initial_name(str | None): Name to start with. By default the loaded profile to save, the
+            old name to rename, and a free name for a copy.
+    """
+
+    _TITLES = {"save": "Save profile", "rename": "Rename profile", "duplicate": "Duplicate profile"}
 
     def __init__(
         self,
         parent: QWidget | None = None,
-        current_name: str = "",
-        current_profile_name: str = "",
         *,
-        name_exists: Callable[[str], bool] | None = None,
-        profile_origin: (
-            Callable[[str], Literal["module", "plugin", "settings", "unknown"]] | None
-        ) = None,
-        origin_label: Callable[[str], str | None] | None = None,
-        quick_select_checked: bool = False,
+        mode: NameMode = "save",
+        namespace: str | None = None,
+        original: str | None = None,
+        current: str | None = None,
+        initial_name: str | None = None,
     ):
         super().__init__(parent)
-        self.setWindowTitle("Save Workspace Profile")
+        self._mode = mode
+        self._namespace = namespace
+        self._original = original
+        self._current = current
+        self.setWindowTitle(self._TITLES[mode])
         self.setModal(True)
-        self.resize(400, 160)
+        self.setMinimumWidth(420)
 
-        self._name_exists = name_exists or (lambda _: False)
-        self._profile_origin = profile_origin or (lambda _: "unknown")
-        self._origin_label = origin_label or (lambda _: None)
-        self._current_profile_name = current_profile_name.strip()
-        self._previous_name_before_overwrite = current_name
-        self._block_name_signals = False
-        self._block_checkbox_signals = False
-        self.overwrite_existing = False
+        self.name_edit = QLineEdit(initial_name or self._default_name(), self)
+        self.name_edit.setPlaceholderText("For example alignment")
+        self.name_edit.selectAll()
+        self.hint = HintLine(self)
+        # Room for two lines, so that the dialog does not jump while typing
+        self.hint.setFixedHeight(2 * self.fontMetrics().lineSpacing() + 4)
+        self.suggestion_button = _button("", "outline", self)
+        self.suggestion_button.clicked.connect(self._use_suggestion)
+
+        known = initial_name or current
+        info = (
+            get_profile_info(known, namespace)
+            if known and profile_origin(known, namespace) != "unknown"
+            else None
+        )
+        self.notes_edit = QLineEdit(info.notes if info else "", self)
+        self.notes_edit.setPlaceholderText("Optional, shown in the profile list")
+        self.quick_select_checkbox = QCheckBox("Show in the toolbar list", self)
+        self.quick_select_checkbox.setChecked(info.is_quick_select if info else True)
+
+        self.cancel_btn = _button("Cancel", "outline", self)
+        self.save_btn = _button("", "primary", self)
+        self.save_btn.setDefault(True)
+        self.save_btn.clicked.connect(self.accept)
+        self.cancel_btn.clicked.connect(self.reject)
 
         layout = QVBoxLayout(self)
+        layout.setSpacing(6)
+        name_label = QLabel("Name", self)
+        name_label.setBuddy(self.name_edit)
+        layout.addWidget(name_label)
+        layout.addWidget(self.name_edit)
+        layout.addWidget(self.hint)
+        layout.addWidget(self.suggestion_button, 0, Qt.AlignmentFlag.AlignLeft)
+        notes_label = QLabel("Description", self)
+        notes_label.setBuddy(self.notes_edit)
+        for widget in (notes_label, self.notes_edit, self.quick_select_checkbox):
+            layout.addWidget(widget)
+            widget.setVisible(mode == "save")
+        layout.addSpacing(12)
+        layout.addStretch(1)
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        buttons.addWidget(self.cancel_btn)
+        buttons.addWidget(self.save_btn)
+        layout.addLayout(buttons)
 
-        # Name input
-        name_row = QHBoxLayout()
-        name_row.addWidget(QLabel("Profile Name:"))
-        self.name_edit = QLineEdit(current_name)
-        self.name_edit.setPlaceholderText("Enter profile name...")
-        name_row.addWidget(self.name_edit)
-        layout.addLayout(name_row)
+        self.name_edit.textChanged.connect(self._check_name)
+        self._check_name()
 
-        # Overwrite checkbox
-        self.overwrite_checkbox = QCheckBox("Overwrite current profile")
-        self.overwrite_checkbox.setEnabled(bool(self._current_profile_name))
-        self.overwrite_checkbox.toggled.connect(self._on_overwrite_toggled)
-        layout.addWidget(self.overwrite_checkbox)
+    def _default_name(self) -> str:
+        if self._mode == "rename":
+            return self._original or ""
+        if self._mode == "duplicate":
+            return unique_profile_name(self._original or "profile", "copy", self._namespace)
+        if self._current and is_profile_read_only(self._current, self._namespace):
+            return unique_profile_name(self._current, "custom", self._namespace)
+        return self._current or ""
 
-        # Quick-select checkbox
-        self.quick_select_checkbox = QCheckBox("Include in quick selection.")
-        self.quick_select_checkbox.setChecked(quick_select_checked)
-        layout.addWidget(self.quick_select_checkbox)
-
-        # Buttons
-        btn_row = QHBoxLayout()
-        btn_row.addStretch(1)
-        self.save_btn = QPushButton("Save")
-        self.save_btn.setDefault(True)
-        cancel_btn = QPushButton("Cancel")
-        self.save_btn.clicked.connect(self.accept)
-        cancel_btn.clicked.connect(self.reject)
-        btn_row.addWidget(self.save_btn)
-        btn_row.addWidget(cancel_btn)
-        layout.addLayout(btn_row)
-
-        # Enable/disable save button based on name input
-        self.name_edit.textChanged.connect(self._on_name_changed)
-        self._update_save_button()
-
-    @SafeSlot(bool)
-    def _on_overwrite_toggled(self, checked: bool):
-        if self._block_checkbox_signals:
-            return
-        if not self._current_profile_name:
-            return
-
-        self._block_name_signals = True
-        if checked:
-            self._previous_name_before_overwrite = self.name_edit.text()
-            self.name_edit.setText(self._current_profile_name)
-            self.name_edit.selectAll()
-        else:
-            if self.name_edit.text().strip() == self._current_profile_name:
-                self.name_edit.setText(self._previous_name_before_overwrite or "")
-        self._block_name_signals = False
-        self._update_save_button()
-
+    @SafeSlot()
     @SafeSlot(str)
-    def _on_name_changed(self, _: str):
-        if self._block_name_signals:
-            return
-        text = self.name_edit.text().strip()
-        if self.overwrite_checkbox.isChecked() and text != self._current_profile_name:
-            self._block_checkbox_signals = True
-            self.overwrite_checkbox.setChecked(False)
-            self._block_checkbox_signals = False
-        self._update_save_button()
+    def _check_name(self, _text: str = "") -> None:
+        self._check = check_profile_name(
+            self.name_edit.text(),
+            self._mode,
+            namespace=self._namespace,
+            original=self._original,
+            current=self._current,
+        )
+        self.hint.set_hint(self._check.message, self._check.tone)
+        state = {Tone.BAD: "error", Tone.WARN: "warning"}.get(self._check.tone, "")
+        if self.name_edit.property("state") != state:
+            self.name_edit.setProperty("state", state)
+            self.name_edit.style().unpolish(self.name_edit)
+            self.name_edit.style().polish(self.name_edit)
+        self.suggestion_button.setText(f"Use '{self._check.suggestion}'")
+        self.suggestion_button.setVisible(bool(self._check.suggestion))
+        self.save_btn.setText(self._check.confirm_text)
+        self.save_btn.setEnabled(self._check.ok)
 
-    def _update_save_button(self):
-        """Enable save button only when name is not empty."""
-        self.save_btn.setEnabled(bool(self.name_edit.text().strip()))
+    @SafeSlot()
+    def _use_suggestion(self) -> None:
+        self.name_edit.setText(self._check.suggestion)
+        self.name_edit.setFocus()
 
     def get_profile_name(self) -> str:
         """Return the entered profile name."""
         return self.name_edit.text().strip()
 
+    def get_notes(self) -> str:
+        """Return the entered description."""
+        return self.notes_edit.text().strip()
+
     def is_quick_select(self) -> bool:
-        """Return whether the profile should appear in quick select."""
+        """Return whether the profile should appear in the toolbar list."""
         return self.quick_select_checkbox.isChecked()
 
-    def _generate_unique_name(self, base: str) -> str:
-        candidate_base = base.strip() or "profile"
-        suffix = "_custom"
-        candidate = f"{candidate_base}{suffix}"
-        counter = 1
-        while self._name_exists(candidate) or self._profile_origin(candidate) != "unknown":
-            candidate = f"{candidate_base}{suffix}_{counter}"
-            counter += 1
-        return candidate
+    def replaces_profile(self) -> bool:
+        """Return whether the entered name belongs to another profile, which is replaced."""
+        return self._check.replaces
 
-    def accept(self):
-        name = self.get_profile_name()
-        if not name:
-            return
-
-        self.overwrite_existing = False
-        origin = self._profile_origin(name)
-        if origin in {"module", "plugin"}:
-            source_label = self._origin_label(name)
-            if origin == "module":
-                provider = source_label or "BEC Widgets"
-            else:
-                provider = (
-                    f"the {source_label} plugin repository"
-                    if source_label
-                    else "the plugin repository"
-                )
-            QMessageBox.information(
-                self,
-                "Read-only profile",
-                (
-                    f"'{name}' is a baseline profile provided by {provider} and cannot be overwritten.\n"
-                    "Please choose a different name."
-                ),
-            )
-            suggestion = self._generate_unique_name(name)
-            self._block_name_signals = True
-            self.name_edit.setText(suggestion)
-            self.name_edit.selectAll()
-            self._block_name_signals = False
-            self._block_checkbox_signals = True
-            self.overwrite_checkbox.setChecked(False)
-            self._block_checkbox_signals = False
-            return
-        if origin == "settings":
-            reply = QMessageBox.question(
-                self,
-                "Overwrite profile",
-                (
-                    f"A profile named '{name}' already exists.\n\n"
-                    "Overwriting will update both the runtime profile and its restore baseline.\n"
-                    "Do you want to continue?"
-                ),
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.No,
-            )
-            if reply != QMessageBox.StandardButton.Yes:
-                suggestion = self._generate_unique_name(name)
-                self._block_name_signals = True
-                self.name_edit.setText(suggestion)
-                self.name_edit.selectAll()
-                self._block_name_signals = False
-                self._block_checkbox_signals = True
-                self.overwrite_checkbox.setChecked(False)
-                self._block_checkbox_signals = False
-                return
-            self.overwrite_existing = True
-
-        super().accept()
-
-
-class PreviewPanel(QGroupBox):
-    """Resizable preview pane that scales its pixmap with aspect ratio preserved."""
-
-    def __init__(self, title: str, pixmap: QPixmap | None, parent: QWidget | None = None):
-        super().__init__(title, parent)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self._original: QPixmap | None = pixmap if (pixmap and not pixmap.isNull()) else None
-
-        layout = QVBoxLayout(self)
-
-        self.image_label = QLabel()
-        self.image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.image_label.setMinimumSize(360, 240)
-        self.image_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        layout.addWidget(self.image_label, 1)
-
-        if self._original:
-            self._update_scaled_pixmap()
-        else:
-            self.image_label.setText("No preview available")
-            self.image_label.setStyleSheet(
-                self.image_label.styleSheet() + "color: rgba(255,255,255,0.6); font-style: italic;"
-            )
-
-    def setPixmap(self, pixmap: QPixmap | None):
-        """
-        Set the pixmap to display in the preview panel.
-
-        Args:
-            pixmap(QPixmap | None): The pixmap to display. If None or null, clears the preview.
-
-        """
-        self._original = pixmap if (pixmap and not pixmap.isNull()) else None
-        if self._original:
-            self.image_label.setText("")
-            self._update_scaled_pixmap()
-        else:
-            self.image_label.setPixmap(QPixmap())
-            self.image_label.setText("No preview available")
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        if self._original:
-            self._update_scaled_pixmap()
-
-    def _update_scaled_pixmap(self):
-        if not self._original:
-            return
-        size = self.image_label.size()
-        if size.width() <= 0 or size.height() <= 0:
-            return
-        scaled = self._original.scaled(size, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        self.image_label.setPixmap(scaled)
+    def accept(self) -> None:
+        """Close the dialog if the name can be used."""
+        if self._check.ok:
+            super().accept()
 
 
 class RestoreProfileDialog(QDialog):
     """
-    Confirmation dialog that previews the current runtime screenshot against the baseline.
+    Asks whether to go back to the saved layout of a profile and shows both layouts.
+
+    Args:
+        parent(QWidget | None): Parent widget.
+        name(str): Name of the profile.
+        current_pixmap(QPixmap | None): Picture of the layout as it is now.
+        baseline_pixmap(QPixmap | None): Picture of the saved layout.
+        saved_at(str): When the layout was saved, in ISO 8601 format.
+        read_only(bool): Whether it is a read-only profile, which goes back to its original.
     """
 
     def __init__(
         self,
         parent: QWidget | None,
+        name: str,
         current_pixmap: QPixmap | None,
         baseline_pixmap: QPixmap | None,
+        *,
+        saved_at: str = "",
+        read_only: bool = False,
     ):
         super().__init__(parent)
-        self.setWindowTitle("Restore Profile to Baseline")
+        self.setWindowTitle("Revert to saved layout")
         self.setModal(True)
-        self.resize(880, 480)
+        self.resize(760, 330)
+
+        if read_only:
+            target = "its original layout"
+        else:
+            target = (
+                f"the layout saved {relative_time(saved_at)}" if saved_at else "its saved layout"
+            )
+        message = QLabel(
+            f"'{name}' goes back to {target}. The changes made since then are lost.", self
+        )
+        message.setWordWrap(True)
+
+        self.current_preview = PreviewPanel(current_pixmap, self)
+        self.baseline_preview = PreviewPanel(baseline_pixmap, self)
+        arrow = QLabel("\u2192", self)
+        arrow.setForegroundRole(QPalette.ColorRole.PlaceholderText)
+        previews = QHBoxLayout()
+        previews.addLayout(self._captioned("Now", self.current_preview), 1)
+        previews.addWidget(arrow)
+        after = "Original" if read_only else f"Saved {absolute_time(saved_at)}".strip()
+        previews.addLayout(self._captioned(after, self.baseline_preview), 1)
+
+        # Cancel is the default, because the changes cannot be brought back
+        self.cancel_btn = _button("Cancel", "outline", self)
+        self.cancel_btn.setDefault(True)
+        self.restore_btn = _button("Revert", "danger", self)
+        self.restore_btn.setAutoDefault(False)
+        self.cancel_btn.clicked.connect(self.reject)
+        self.restore_btn.clicked.connect(self.accept)
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        buttons.addWidget(self.cancel_btn)
+        buttons.addWidget(self.restore_btn)
 
         layout = QVBoxLayout(self)
+        layout.setSpacing(12)
+        layout.addWidget(message)
+        layout.addLayout(previews, 1)
+        layout.addLayout(buttons)
 
-        info_label = QLabel(
-            "Restoring will discard your runtime layout and replace it with the baseline profile."
-        )
-        info_label.setWordWrap(True)
-        layout.addWidget(info_label)
-
-        preview_row = QHBoxLayout()
-        layout.addLayout(preview_row)
-
-        current_preview = PreviewPanel("Current", current_pixmap, self)
-        baseline_preview = PreviewPanel("Baseline", baseline_pixmap, self)
-
-        # Equal expansion left/right
-        preview_row.addWidget(current_preview, 1)
-
-        arrow_label = QLabel("\u2192")
-        arrow_label.setAlignment(Qt.AlignCenter)
-        arrow_label.setStyleSheet("font-size: 32px; padding: 0 16px;")
-        arrow_label.setMinimumWidth(40)
-        arrow_label.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
-        preview_row.addWidget(arrow_label)
-
-        preview_row.addWidget(baseline_preview, 1)
-
-        # Enforce equal stretch for both previews
-        preview_row.setStretch(0, 1)
-        preview_row.setStretch(1, 0)
-        preview_row.setStretch(2, 1)
-
-        warn_label = QLabel(
-            "This action cannot be undone. Do you want to restore the baseline layout now?"
-        )
-        warn_label.setWordWrap(True)
-        layout.addWidget(warn_label)
-
-        btn_row = QHBoxLayout()
-        btn_row.addStretch(1)
-        restore_btn = QPushButton("Restore")
-        restore_btn.setDefault(True)
-        cancel_btn = QPushButton("Cancel")
-        restore_btn.clicked.connect(self.accept)
-        cancel_btn.clicked.connect(self.reject)
-        btn_row.addWidget(restore_btn)
-        btn_row.addWidget(cancel_btn)
-        layout.addLayout(btn_row)
-
-        # Make the previews take most of the vertical space on resize
-        layout.setStretch(0, 0)  # info label
-        layout.setStretch(1, 1)  # preview row
-        layout.setStretch(2, 0)  # warning label
-        layout.setStretch(3, 0)  # buttons
+    def _captioned(self, text: str, preview: PreviewPanel) -> QVBoxLayout:
+        caption = QLabel(text, self)
+        caption.setForegroundRole(QPalette.ColorRole.PlaceholderText)
+        column = QVBoxLayout()
+        column.setSpacing(4)
+        column.addWidget(caption)
+        column.addWidget(preview, 1)
+        return column
 
     @staticmethod
     def confirm(
-        parent: QWidget | None, current_pixmap: QPixmap | None, baseline_pixmap: QPixmap | None
+        parent: QWidget | None,
+        name: str,
+        current_pixmap: QPixmap | None,
+        baseline_pixmap: QPixmap | None,
+        *,
+        saved_at: str = "",
+        read_only: bool = False,
     ) -> bool:
-        dialog = RestoreProfileDialog(parent, current_pixmap, baseline_pixmap)
-        return dialog.exec() == QDialog.Accepted
+        """
+        Show the dialog and wait for the answer.
+
+        Args:
+            parent(QWidget | None): Parent widget.
+            name(str): Name of the profile.
+            current_pixmap(QPixmap | None): Picture of the layout as it is now.
+            baseline_pixmap(QPixmap | None): Picture of the saved layout.
+            saved_at(str): When the layout was saved, in ISO 8601 format.
+            read_only(bool): Whether it is a read-only profile.
+
+        Returns:
+            bool: True if the profile is to be reverted.
+        """
+        dialog = RestoreProfileDialog(
+            parent, name, current_pixmap, baseline_pixmap, saved_at=saved_at, read_only=read_only
+        )
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        dialog.deleteLater()
+        return accepted

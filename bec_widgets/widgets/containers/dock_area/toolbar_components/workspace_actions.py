@@ -14,11 +14,12 @@ from bec_widgets.widgets.containers.dock_area.profile_utils import list_quick_pr
 
 
 class ProfileComboBox(QComboBox):
-    """Custom combobox that displays icons for read-only profiles."""
+    """Lists the profiles marked for the toolbar and the loaded one."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setPlaceholderText("Unsaved workspace")
         self._quick_provider: Callable[[], list[str]] = list_quick_profiles
 
     def set_quick_profile_provider(self, provider: Callable[[], list[str]]) -> None:
@@ -33,9 +34,6 @@ class ProfileComboBox(QComboBox):
         quick_set = set(quick_profiles)
 
         items: list[str] = []
-        if show_empty_profile:
-            items.append("")
-
         if active_profile and active_profile not in quick_set:
             items.append(active_profile)
 
@@ -46,8 +44,7 @@ class ProfileComboBox(QComboBox):
         if active_profile and active_profile not in quick_set:
             # keep active profile at the top when not in quick list
             items.remove(active_profile)
-            insert_pos = 1 if show_empty_profile else 0
-            items.insert(insert_pos, active_profile)
+            items.insert(0, active_profile)
 
         for profile in items:
             self.addItem(profile)
@@ -58,17 +55,8 @@ class ProfileComboBox(QComboBox):
             self.setItemData(idx, None, Qt.ItemDataRole.ToolTipRole)
             self.setItemData(idx, None, Qt.ItemDataRole.ForegroundRole)
 
-            if profile == "":
-                self.setItemData(idx, "Unsaved empty workspace", Qt.ItemDataRole.ToolTipRole)
-                if active_profile is None:
-                    font = QFont(self.font())
-                    font.setItalic(True)
-                    self.setItemData(idx, font, Qt.ItemDataRole.FontRole)
-                    self.setCurrentIndex(idx)
-                continue
-
             if active_profile and profile == active_profile:
-                tooltip = "Active workspace profile"
+                tooltip = "Loaded profile"
                 if profile not in quick_set:
                     font = QFont(self.font())
                     font.setItalic(True)
@@ -77,17 +65,15 @@ class ProfileComboBox(QComboBox):
                     self.setItemData(
                         idx, self.palette().highlight().color(), Qt.ItemDataRole.ForegroundRole
                     )
-                    tooltip = "Active profile (not in quick select)"
+                    tooltip = "Loaded profile, not in the toolbar list"
                 self.setItemData(idx, tooltip, Qt.ItemDataRole.ToolTipRole)
                 self.setCurrentIndex(idx)
             elif profile not in quick_set:
-                self.setItemData(idx, "Not in quick select", Qt.ItemDataRole.ToolTipRole)
+                self.setItemData(idx, "Not in the toolbar list", Qt.ItemDataRole.ToolTipRole)
 
         # Restore selection if possible
         if show_empty_profile and active_profile is None:
-            empty_idx = self.findText("")
-            if empty_idx >= 0:
-                self.setCurrentIndex(empty_idx)
+            self.setCurrentIndex(-1)  # shows the placeholder text
         else:
             index = self.findText(current_text)
             if index >= 0:
@@ -98,9 +84,9 @@ class ProfileComboBox(QComboBox):
             if idx >= 0:
                 self.setCurrentIndex(idx)
         if show_empty_profile and self.currentText() == "":
-            self.setToolTip("Unsaved empty workspace")
+            self.setToolTip("This workspace is not saved as a profile")
         elif active_profile and active_profile not in quick_set:
-            self.setToolTip("Active profile is not in quick select")
+            self.setToolTip("The loaded profile is not in the toolbar list")
         else:
             self.setToolTip("")
 
@@ -112,7 +98,7 @@ class ProfileComboBox(QComboBox):
 
         Args:
             active_profile(str | None): The currently active profile name.
-            show_empty_profile(bool): If True, show an explicit empty unsaved workspace entry.
+            show_empty_profile(bool): If True, no profile is loaded and the list says so.
         """
 
         current_text = active_profile or self.currentText()
@@ -142,10 +128,7 @@ def workspace_bundle(components: ToolbarComponents, enable_tools: bool = True) -
     components.add_safe(
         "save_workspace",
         MaterialIconAction(
-            icon_name="save",
-            tooltip="Save Current Workspace",
-            checkable=False,
-            parent=components.toolbar,
+            icon_name="save", tooltip="Save profile", checkable=False, parent=components.toolbar
         ),
     )
     components.get_action("save_workspace").action.setVisible(enable_tools)
@@ -153,8 +136,8 @@ def workspace_bundle(components: ToolbarComponents, enable_tools: bool = True) -
     components.add_safe(
         "reset_baseline_workspace",
         MaterialIconAction(
-            icon_name="undo",
-            tooltip="Restore Baseline Profile",
+            icon_name="history",
+            tooltip="Revert to saved layout",
             checkable=False,
             parent=components.toolbar,
         ),
@@ -164,7 +147,7 @@ def workspace_bundle(components: ToolbarComponents, enable_tools: bool = True) -
     components.add_safe(
         "manage_workspaces",
         MaterialIconAction(
-            icon_name="manage_accounts", tooltip="Manage", checkable=True, parent=components.toolbar
+            icon_name="folder_open", tooltip="Profiles", checkable=True, parent=components.toolbar
         ),
     )
     components.get_action("manage_workspaces").action.setVisible(enable_tools)

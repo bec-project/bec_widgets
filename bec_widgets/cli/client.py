@@ -329,7 +329,7 @@ class BECDockArea(RPCBase):
                 prompts the user.
             show_dialog (bool): If True, shows the SaveProfileDialog for user interaction.
                 If False (default), saves directly without user interaction (useful for CLI usage).
-            quick_select (bool | None): Whether to include the profile in quick selection.
+            quick_select (bool | None): Whether to show the profile in the toolbar list.
                 If None (default), uses the existing value or True for new profiles.
                 Only used when show_dialog is False; otherwise the dialog provides the value.
         """
@@ -367,6 +367,9 @@ class BECDockArea(RPCBase):
     def delete_profile(self, name: "str | None" = None, show_dialog: "bool" = False) -> "bool":
         """
         Delete a workspace profile.
+
+        It can be put back from "Recently deleted" in the profile window for 30 days. Deleting the
+        loaded profile keeps its docks on screen as an unsaved workspace.
 
         Args:
             name: The name of the profile to delete. If None, uses the currently
@@ -1367,7 +1370,7 @@ class DockAreaView(RPCBase):
                 prompts the user.
             show_dialog (bool): If True, shows the SaveProfileDialog for user interaction.
                 If False (default), saves directly without user interaction (useful for CLI usage).
-            quick_select (bool | None): Whether to include the profile in quick selection.
+            quick_select (bool | None): Whether to show the profile in the toolbar list.
                 If None (default), uses the existing value or True for new profiles.
                 Only used when show_dialog is False; otherwise the dialog provides the value.
         """
@@ -1405,6 +1408,9 @@ class DockAreaView(RPCBase):
     def delete_profile(self, name: "str | None" = None, show_dialog: "bool" = False) -> "bool":
         """
         Delete a workspace profile.
+
+        It can be put back from "Recently deleted" in the profile window for 30 days. Deleting the
+        loaded profile keeps its docks on screen as an unsaved workspace.
 
         Args:
             name: The name of the profile to delete. If None, uses the currently

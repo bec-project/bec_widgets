@@ -6,7 +6,7 @@ from typing import Literal, Mapping, Sequence
 
 import slugify
 from bec_lib import bec_logger
-from qtpy.QtCore import Signal
+from qtpy.QtCore import QBuffer, QByteArray, QIODevice, Qt, Signal
 from qtpy.QtGui import QPixmap
 from qtpy.QtWidgets import (
     QApplication,
@@ -30,7 +30,6 @@ from bec_widgets.utils.container_utils import WidgetContainerUtils
 from bec_widgets.utils.name_utils import pascal_to_title
 from bec_widgets.utils.plugin_utils import get_rpc_widget_registry
 from bec_widgets.utils.rpc_decorator import rpc_timeout
-from bec_widgets.utils.rpc_widget_handler import widget_handler
 from bec_widgets.utils.toolbars.actions import (
     ExpandableMenuAction,
     MaterialIconAction,
@@ -42,10 +41,16 @@ from bec_widgets.utils.toolbars.toolbar import ModularToolBar
 from bec_widgets.utils.widget_state_manager import WidgetStateManager
 from bec_widgets.widgets.containers.dock_area.basic_dock_area import DockAreaWidget
 from bec_widgets.widgets.containers.dock_area.profile_loader import DockPlaceholder, ProfileLoadJob
+from bec_widgets.widgets.containers.dock_area.profile_trash import (
+    KEEP_DAYS,
+    restore_trashed_profile,
+    trash_profile,
+)
 from bec_widgets.widgets.containers.dock_area.profile_utils import (
     SETTINGS_KEYS,
     baseline_profile_candidates,
-    delete_profile_files,
+    baseline_saved_at,
+    copy_profile_files,
     get_last_profile,
     is_profile_read_only,
     is_quick_select,
@@ -57,11 +62,12 @@ from bec_widgets.widgets.containers.dock_area.profile_utils import (
     open_baseline_settings,
     open_runtime_settings,
     profile_origin,
-    profile_origin_display,
     read_manifest,
+    rename_profile_files,
     restore_runtime_from_baseline,
     runtime_profile_candidates,
     set_last_profile,
+    set_profile_notes,
     set_quick_select,
     write_manifest,
 )
@@ -79,6 +85,9 @@ from bec_widgets.widgets.containers.qt_ads import CDockWidget
 logger = bec_logger.logger
 
 _PROFILE_NAMESPACE_UNSET = object()
+
+#: Largest width of the picture stored with a profile, in pixels
+PREVIEW_WIDTH = 1280
 
 PROFILE_STATE_KEYS = {key: SETTINGS_KEYS[key] for key in ("geom", "state", "ads_state")}
 StartupProfile = Literal["restore", "skip"] | str | None
@@ -695,12 +704,31 @@ class BECDockArea(DockAreaWidget):
         self._copy_missing_widget_state(settings)
         write_manifest(settings, self.dock_list())
         if save_preview and not self.profile_load_in_progress:
-            ba = self.screenshot_bytes()
-            if ba and len(ba) > 0:
-                settings.setValue(SETTINGS_KEYS["screenshot"], ba)
-                settings.setValue(SETTINGS_KEYS["screenshot_at"], now_iso_utc())
+            settings.setValue(SETTINGS_KEYS["screenshot"], self._encode_layout_picture())
+            settings.setValue(SETTINGS_KEYS["screenshot_at"], now_iso_utc())
 
         logger.info(f"Workspace snapshot written to settings: {settings.fileName()}")
+
+    def layout_picture(self) -> QPixmap:
+        """
+        Take a picture of the docks for the preview of a profile.
+
+        Returns:
+            QPixmap: The docks without the toolbar, at most `PREVIEW_WIDTH` pixels wide.
+        """
+        picture = self.dock_manager.grab()
+        if picture.width() > PREVIEW_WIDTH:
+            picture = picture.scaledToWidth(
+                PREVIEW_WIDTH, Qt.TransformationMode.SmoothTransformation
+            )
+        return picture
+
+    def _encode_layout_picture(self) -> QByteArray:
+        data = QByteArray()
+        buffer = QBuffer(data)
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        self.layout_picture().save(buffer, "PNG")
+        return data
 
     def _write_profile_settings(
         self,
@@ -722,9 +750,12 @@ class BECDockArea(DockAreaWidget):
             save_preview: Whether to save a screenshot preview.
         """
 
+        saved_at = now_iso_utc()
+
         def _write_settings(open_settings) -> None:
             settings = open_settings(name, namespace=namespace)
             self._write_snapshot_to_settings(settings, save_preview=save_preview)
+            settings.setValue(SETTINGS_KEYS["saved_at"], saved_at)
             if not settings.value(SETTINGS_KEYS["created_at"], ""):
                 settings.setValue(SETTINGS_KEYS["created_at"], now_iso_utc())
             if not settings.value(SETTINGS_KEYS["is_quick_select"], None):
@@ -751,6 +782,12 @@ class BECDockArea(DockAreaWidget):
         set_last_profile(name, namespace=namespace, instance=self._last_profile_instance_id())
         combo = self.toolbar.components.get_action("workspace_combo").widget
         combo.refresh_profiles(active_profile=name)
+        self._update_revert_action()
+
+    def _update_revert_action(self) -> None:
+        """Offer to revert only while a profile is loaded."""
+        action = self.toolbar.components.get_action("reset_baseline_workspace").action
+        action.setEnabled(self._current_profile_name is not None)
 
     def _set_workspace_combo_text_silent(self, text: str) -> None:
         combo = self.toolbar.components.get_action("workspace_combo").widget
@@ -762,10 +799,10 @@ class BECDockArea(DockAreaWidget):
 
     def _enter_empty_profile_state(self) -> None:
         """
-        Switch to the transient empty workspace state.
+        Switch to the unsaved workspace state.
 
-        In this mode there is no active profile name, the toolbar shows an
-        explicit blank profile entry, and no autosave on shutdown is performed.
+        In this mode there is no active profile name, the toolbar says that the
+        workspace is not saved, and no autosave on shutdown is performed.
         """
         self._empty_profile_active = True
         self._current_profile_name = None
@@ -807,7 +844,7 @@ class BECDockArea(DockAreaWidget):
                 prompts the user.
             show_dialog (bool): If True, shows the SaveProfileDialog for user interaction.
                 If False (default), saves directly without user interaction (useful for CLI usage).
-            quick_select (bool | None): Whether to include the profile in quick selection.
+            quick_select (bool | None): Whether to show the profile in the toolbar list.
                 If None (default), uses the existing value or True for new profiles.
                 Only used when show_dialog is False; otherwise the dialog provides the value.
         """
@@ -818,26 +855,23 @@ class BECDockArea(DockAreaWidget):
         def _profile_exists(profile_name: str) -> bool:
             return profile_origin(profile_name, namespace=namespace) != "unknown"
 
+        notes = None
         # Determine final values either from dialog or directly
         if show_dialog:
-            initial_name = name or ""
-            quickselect_default = is_quick_select(name, namespace=namespace) if name else True
-
             dialog = SaveProfileDialog(
-                self,
-                current_name=initial_name,
-                current_profile_name=current_profile,
-                name_exists=_profile_exists,
-                profile_origin=lambda n: profile_origin(n, namespace=namespace),
-                origin_label=lambda n: profile_origin_display(n, namespace=namespace),
-                quick_select_checked=quickselect_default,
+                self, namespace=namespace, current=current_profile or None, initial_name=name
             )
-            if dialog.exec() != QDialog.DialogCode.Accepted:
+            accepted = dialog.exec() == QDialog.DialogCode.Accepted
+            dialog.deleteLater()
+            if not accepted:
                 return
 
             name = dialog.get_profile_name()
             quickselect = dialog.is_quick_select()
-            overwrite_existing = dialog.overwrite_existing
+            notes = dialog.get_notes()
+            if dialog.replaces_profile():
+                trash_profile(name, namespace)
+            overwrite_existing = name == current_profile
         else:
             # CLI / programmatic usage - no dialog
             if not name:
@@ -865,13 +899,6 @@ class BECDockArea(DockAreaWidget):
         origin_before_save = profile_origin(name, namespace=namespace)
         overwrite_baseline = overwrite_existing and origin_before_save == "settings"
 
-        # Display saving placeholder in toolbar
-        workspace_combo = self.toolbar.components.get_action("workspace_combo").widget
-        workspace_combo.blockSignals(True)
-        workspace_combo.insertItem(0, f"{name}-saving")
-        workspace_combo.setCurrentIndex(0)
-        workspace_combo.blockSignals(False)
-
         # Write to baseline and/or runtime settings
         should_write_baseline = overwrite_baseline or not any(
             os.path.exists(path) for path in baseline_profile_candidates(name, namespace)
@@ -881,6 +908,8 @@ class BECDockArea(DockAreaWidget):
         )
 
         set_quick_select(name, quickselect, namespace=namespace)
+        if notes is not None:
+            set_profile_notes(name, notes, namespace)
 
         self._refresh_workspace_list()
         if current_profile and current_profile != name and not overwrite_existing:
@@ -1036,28 +1065,69 @@ class BECDockArea(DockAreaWidget):
         target = name or getattr(self, "_current_profile_name", None)
         if not target:
             return
-        namespace = self.profile_namespace
 
-        if show_dialog:
-            current_pixmap = None
-            if self.isVisible():
-                current_pixmap = QPixmap()
-                ba = bytes(self.screenshot_bytes())
-                current_pixmap.loadFromData(ba)
-            if current_pixmap is None or current_pixmap.isNull():
-                current_pixmap = load_runtime_profile_screenshot(target, namespace=namespace)
-            baseline_pixmap = load_baseline_profile_screenshot(target, namespace=namespace)
+        if show_dialog and not self.confirm_revert(target):
+            return
 
-            if not RestoreProfileDialog.confirm(self, current_pixmap, baseline_pixmap):
-                return
-
-        restore_runtime_from_baseline(target, namespace=namespace)
+        restore_runtime_from_baseline(target, namespace=self.profile_namespace)
         self._load_profile(target, progressive=show_dialog)
+
+    def confirm_revert(self, name: str) -> bool:
+        """
+        Ask whether to go back to the saved layout of a profile.
+
+        Args:
+            name (str): The name of the profile.
+
+        Returns:
+            bool: True if the user agrees.
+        """
+        namespace = self.profile_namespace
+        return RestoreProfileDialog.confirm(
+            self,
+            name,
+            self.profile_picture(name),
+            load_baseline_profile_screenshot(name, namespace=namespace),
+            saved_at=baseline_saved_at(name, namespace),
+            read_only=is_profile_read_only(name, namespace),
+        )
+
+    def revert_profile(self, name: str) -> None:
+        """
+        Go back to the saved layout of a profile, without switching to it.
+
+        Args:
+            name (str): The name of the profile.
+        """
+        restore_runtime_from_baseline(name, namespace=self.profile_namespace)
+        if name == self._current_profile_name:
+            self._load_profile(name, progressive=True)
+
+    def profile_picture(self, name: str) -> QPixmap | None:
+        """
+        Get a picture of a profile as it was last used.
+
+        Args:
+            name (str): The name of the profile.
+
+        Returns:
+            QPixmap | None: A new picture of the loaded profile, or the stored one of another.
+        """
+        if (
+            name == self._current_profile_name
+            and self.isVisible()
+            and not self.profile_load_in_progress
+        ):
+            return self.layout_picture()
+        return load_runtime_profile_screenshot(name, namespace=self.profile_namespace)
 
     @SafeSlot()
     def delete_profile(self, name: str | None = None, show_dialog: bool = False) -> bool:
         """
         Delete a workspace profile.
+
+        It can be put back from "Recently deleted" in the profile window for 30 days. Deleting the
+        loaded profile keeps its docks on screen as an unsaved workspace.
 
         Args:
             name: The name of the profile to delete. If None, uses the currently
@@ -1097,8 +1167,8 @@ class BECDockArea(DockAreaWidget):
             reply = QMessageBox.question(
                 self,
                 "Delete Profile",
-                f"Are you sure you want to delete the profile '{name}'?\n\n"
-                f"This action cannot be undone.",
+                f"Delete the profile '{name}'?\n\n"
+                f"You can put it back from Recently deleted for {KEEP_DAYS} days.",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
             )
@@ -1107,7 +1177,7 @@ class BECDockArea(DockAreaWidget):
 
         # Perform deletion
         try:
-            removed = delete_profile_files(name, namespace=namespace)
+            removed = trash_profile(name, namespace)
         except OSError as exc:
             if show_dialog:
                 QMessageBox.warning(
@@ -1124,13 +1194,76 @@ class BECDockArea(DockAreaWidget):
                 return False
             raise ValueError(f"No writable profile files found for '{name}'.")
 
-        # Clear current profile if it was deleted
-        if getattr(self, "_current_profile_name", None) == name:
-            self._current_profile_name = None
-
-        # Refresh the workspace list
-        self._refresh_workspace_list()
+        if self._current_profile_name == name:
+            self._enter_empty_profile_state()
+        else:
+            self._refresh_workspace_list()
         return True
+
+    def restore_deleted_profile(self, token: str, activate: bool = False) -> str:
+        """
+        Put a deleted profile back.
+
+        Args:
+            token (str): The ``token`` of the `TrashedProfile`.
+            activate (bool): If True, the unsaved workspace on screen becomes this profile again.
+
+        Returns:
+            str: The name of the profile, which differs if there is one with the old name again.
+        """
+        namespace = self.profile_namespace
+        name = restore_trashed_profile(token, namespace)
+        if activate and self._empty_profile_active:
+            self._finalize_profile_change(name, namespace)
+        else:
+            self._refresh_workspace_list()
+        return name
+
+    def rename_profile(self, name: str, new_name: str, replace: bool = False) -> None:
+        """
+        Give a workspace profile another name.
+
+        Args:
+            name (str): The name of the profile.
+            new_name (str): The new name.
+            replace (bool): If True, a profile that has the new name already is deleted first.
+
+        Raises:
+            ValueError: If the profile is read-only or does not exist, or if the name is taken.
+        """
+        namespace = self.profile_namespace
+        if replace:
+            self._delete_replaced_profile(new_name)
+        rename_profile_files(name, new_name, namespace)
+        if name == self._current_profile_name:
+            self._finalize_profile_change(new_name, namespace)
+        else:
+            self._refresh_workspace_list()
+
+    def duplicate_profile(self, name: str, new_name: str, replace: bool = False) -> None:
+        """
+        Copy a workspace profile as it is now. The loaded profile stays loaded.
+
+        Args:
+            name (str): The name of the profile.
+            new_name (str): The name of the copy.
+            replace (bool): If True, a profile that has the new name already is deleted first.
+
+        Raises:
+            ValueError: If the profile does not exist, or if the name is taken.
+        """
+        namespace = self.profile_namespace
+        if name == self._current_profile_name:
+            self._write_snapshot_to_settings(open_runtime_settings(name, namespace=namespace))
+        if replace:
+            self._delete_replaced_profile(new_name)
+        copy_profile_files(name, new_name, namespace)
+        self._refresh_workspace_list()
+
+    def _delete_replaced_profile(self, name: str) -> None:
+        trash_profile(name, self.profile_namespace)
+        if name == self._current_profile_name:
+            self._enter_empty_profile_state()
 
     def _refresh_workspace_list(self):
         """
@@ -1140,6 +1273,7 @@ class BECDockArea(DockAreaWidget):
         active_profile = getattr(self, "_current_profile_name", None)
         empty_profile_active = bool(getattr(self, "_empty_profile_active", False))
         namespace = self.profile_namespace
+        self._update_revert_action()
         if hasattr(combo, "set_quick_profile_provider"):
             combo.set_quick_profile_provider(lambda ns=namespace: list_quick_profiles(namespace=ns))
         if hasattr(combo, "refresh_profiles"):
@@ -1166,9 +1300,9 @@ class BECDockArea(DockAreaWidget):
                 if idx >= 0:
                     combo.setCurrentIndex(idx)
             if empty_profile_active:
-                combo.setToolTip("Unsaved empty workspace")
+                combo.setToolTip("This workspace is not saved as a profile")
             elif active_profile and active_profile not in quick_profiles:
-                combo.setToolTip("Active profile is not in quick select")
+                combo.setToolTip("The loaded profile is not in the toolbar list")
             else:
                 combo.setToolTip("")
             combo.blockSignals(False)
@@ -1180,22 +1314,19 @@ class BECDockArea(DockAreaWidget):
     @SafeSlot()
     def show_workspace_manager(self):
         """
-        Show the workspace manager dialog.
+        Show the window with all profiles.
         """
         manage_action = self.toolbar.components.get_action("manage_workspaces").action
         if self.manage_dialog is None or not self.manage_dialog.isVisible():
-            self.manage_widget = WorkSpaceManager(
-                self, target_widget=self, active_profile=self._current_profile_name
-            )
-            self.manage_dialog = QDialog(modal=False)
-
-            self.manage_dialog.setWindowTitle("Workspace Manager")
-            self.manage_dialog.setMinimumSize(1200, 500)
-            self.manage_dialog.layout = QVBoxLayout(self.manage_dialog)
-            self.manage_dialog.layout.addWidget(self.manage_widget)
+            self.manage_widget = WorkSpaceManager(target_widget=self)
+            self.manage_dialog = QDialog(self)
+            self.manage_dialog.setWindowTitle("Profiles")
+            layout = QVBoxLayout(self.manage_dialog)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.addWidget(self.manage_widget)
             self.manage_dialog.finished.connect(self._manage_dialog_closed)
+            self.manage_dialog.resize(960, 600)
             self.manage_dialog.show()
-            self.manage_dialog.resize(300, 300)
             manage_action.setChecked(True)
         else:
             # If already open, bring it to the front
