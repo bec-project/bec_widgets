@@ -745,7 +745,9 @@ def write_manifest(settings: QSettings, docks: list[CDockWidget]) -> None:
         settings.setArrayIndex(i)
         w = dock.widget()
         settings.setValue("object_name", w.objectName())
-        settings.setValue("widget_class", w.__class__.__name__)
+        # The placeholder of a widget that is not loaded yet knows its class
+        widget_class = getattr(w, "profile_widget_class", w.__class__.__name__)
+        settings.setValue("widget_class", widget_class)
         settings.setValue("closable", getattr(dock, "_default_closable", True))
         settings.setValue("floatable", getattr(dock, "_default_floatable", True))
         settings.setValue("movable", getattr(dock, "_default_movable", True))

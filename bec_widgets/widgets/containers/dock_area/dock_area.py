@@ -26,6 +26,7 @@ from bec_widgets.utils.bec_plugin_helper import (
     get_plugin_widget_icons,
 )
 from bec_widgets.utils.colors import apply_theme
+from bec_widgets.utils.container_utils import WidgetContainerUtils
 from bec_widgets.utils.name_utils import pascal_to_title
 from bec_widgets.utils.plugin_utils import get_rpc_widget_registry
 from bec_widgets.utils.rpc_decorator import rpc_timeout
@@ -40,6 +41,7 @@ from bec_widgets.utils.toolbars.bundles import ToolbarBundle
 from bec_widgets.utils.toolbars.toolbar import ModularToolBar
 from bec_widgets.utils.widget_state_manager import WidgetStateManager
 from bec_widgets.widgets.containers.dock_area.basic_dock_area import DockAreaWidget
+from bec_widgets.widgets.containers.dock_area.profile_loader import DockPlaceholder, ProfileLoadJob
 from bec_widgets.widgets.containers.dock_area.profile_utils import (
     SETTINGS_KEYS,
     baseline_profile_candidates,
@@ -124,6 +126,8 @@ class BECDockArea(DockAreaWidget):
     # Define a signal for mode changes
     mode_changed = Signal(str)
     profile_changed = Signal(str)
+    # Every dock of a loaded profile holds its widget, with the profile name
+    profile_load_finished = Signal(str)
 
     def __init__(
         self,
@@ -136,6 +140,7 @@ class BECDockArea(DockAreaWidget):
         auto_save_upon_exit: bool = True,
         enable_profile_management: bool = True,
         startup_profile: StartupProfile = "restore",
+        progressive_startup: bool = False,
         **kwargs,
     ):
         self._profile_namespace_hint = profile_namespace
@@ -145,6 +150,8 @@ class BECDockArea(DockAreaWidget):
         self._auto_save_upon_exit = auto_save_upon_exit
         self._profile_management_enabled = enable_profile_management
         self._startup_profile = self._normalize_startup_profile(startup_profile)
+        self._progressive_startup = progressive_startup
+        self._profile_load_job: ProfileLoadJob | None = None
         super().__init__(
             parent, default_add_direction=default_add_direction, title="BEC Dock Area", **kwargs
         )
@@ -248,7 +255,7 @@ class BECDockArea(DockAreaWidget):
 
     def _load_initial_profile(self, name: str) -> None:
         """Load the initial profile."""
-        self.load_profile(name)
+        self._load_profile(name, progressive=self._progressive_startup)
         if not self._empty_profile_active:
             self._set_workspace_combo_text_silent(name)
 
@@ -270,6 +277,11 @@ class BECDockArea(DockAreaWidget):
             prefs["show_settings_action"] = True
             dock._dock_preferences = prefs
         super()._customize_dock(dock, widget)
+
+    def _open_dock_settings_dialog(self, dock: CDockWidget, widget: QWidget) -> None:
+        if isinstance(widget, DockPlaceholder):
+            return  # its widget is not loaded yet, so there is nothing to set
+        super()._open_dock_settings_dialog(dock, widget)
 
     @SafeSlot(popup_error=True)
     def new(
@@ -324,6 +336,11 @@ class BECDockArea(DockAreaWidget):
         """
         if show_settings_action is None:
             show_settings_action = True
+        if isinstance(widget, str) and object_name is None and self._widgets_missing():
+            # The widgets still to be loaded do not hold their names yet
+            object_name = widget
+            if object_name in self.dock_map():
+                object_name = WidgetContainerUtils.generate_unique_name(widget, self.dock_map())
         return super().new(
             widget,
             closable=closable,
@@ -675,8 +692,9 @@ class BECDockArea(DockAreaWidget):
         """
         self.save_to_settings(settings, keys=PROFILE_STATE_KEYS)
         self.state_manager.save_state(settings=settings)
+        self._copy_missing_widget_state(settings)
         write_manifest(settings, self.dock_list())
-        if save_preview:
+        if save_preview and not self.profile_load_in_progress:
             ba = self.screenshot_bytes()
             if ba and len(ba) > 0:
                 settings.setValue(SETTINGS_KEYS["screenshot"], ba)
@@ -904,6 +922,24 @@ class BECDockArea(DockAreaWidget):
             restore_baseline (bool): If True, restore the runtime copy from the
                 baseline before loading. Defaults to False.
         """
+        self._load_profile(name, restore_baseline)
+
+    @SafeSlot(str)
+    def load_profile_progressive(self, name: str):
+        """
+        Load a workspace profile without freezing the GUI.
+
+        The saved layout shows right away and its docks are filled one after the other. Use
+        `load_profile` where the widgets have to exist on return.
+
+        Args:
+            name (str): The name of the profile to load.
+        """
+        self._load_profile(name, progressive=True)
+
+    def _load_profile(
+        self, name: str | None, restore_baseline: bool = False, *, progressive: bool = False
+    ) -> None:
         if name == "":
             return
 
@@ -938,38 +974,51 @@ class BECDockArea(DockAreaWidget):
             self.save_profile(name, show_dialog=False, quick_select=True)
             return
 
-        # Clear existing docks and remove all widgets
-        self.delete_all()
-
-        # Rebuild widgets and restore states
-        for item in read_manifest(settings):
-            obj_name = item["object_name"]
-            widget_class = item["widget_class"]
-            if obj_name not in self.widget_map():
-                w = widget_handler.create_widget(widget_type=widget_class, parent=self)
-                w.setObjectName(obj_name)
-                floating_state = None
-                if item.get("floating"):
-                    floating_state = {
-                        "relative": item.get("floating_relative"),
-                        "absolute": item.get("floating_absolute"),
-                        "screen_name": item.get("floating_screen"),
-                    }
-                self._make_dock(
-                    w,
-                    closable=item["closable"],
-                    floatable=item["floatable"],
-                    movable=item["movable"],
-                    start_floating=item.get("floating", False),
-                    floating_state=floating_state,
-                    area=QtAds.DockWidgetArea.RightDockWidgetArea,
-                )
-
-        self.load_from_settings(settings, keys=PROFILE_STATE_KEYS)
-        self.state_manager.load_state(settings=settings)
-        self._set_editable(self._editable)
+        self._discard_profile_load()
+        self.setUpdatesEnabled(False)
+        try:
+            self.delete_all()
+            job = ProfileLoadJob(self, settings, read_manifest(settings), PROFILE_STATE_KEYS)
+            job.build_layout()
+            self._set_editable(self._editable)
+        finally:
+            self.setUpdatesEnabled(True)
+        self._profile_load_job = job
+        job.finished.connect(lambda: self.profile_load_finished.emit(name))
+        if progressive:
+            job.start()
+        else:
+            job.run_to_completion()
 
         self._finalize_profile_change(name, namespace)
+
+    @property
+    def profile_load_in_progress(self) -> bool:
+        """Whether docks of the current profile are still being filled."""
+        return self._profile_load_job is not None and self._profile_load_job.is_running
+
+    def _discard_profile_load(self) -> None:
+        """Stop filling docks, before they are removed."""
+        if self._profile_load_job is not None:
+            self._profile_load_job.cancel()
+            self._profile_load_job.deleteLater()
+            self._profile_load_job = None
+
+    def _widgets_missing(self) -> set[str]:
+        """Names of the docks whose widget is not loaded yet or could not be loaded."""
+        return self._profile_load_job.pending_names() if self._profile_load_job else set()
+
+    def _copy_missing_widget_state(self, settings) -> None:
+        """Keep the saved state of widgets that are not loaded when the workspace is saved."""
+        missing = self._widgets_missing()
+        if not missing:
+            return
+        source = self._profile_load_job.settings
+        if source.fileName() == settings.fileName():
+            return
+        for key in source.allKeys():
+            if missing.intersection(key.split("/", 1)[0].split(".")):
+                settings.setValue(key, source.value(key))
 
     @SafeSlot()
     @SafeSlot(str)
@@ -1003,8 +1052,7 @@ class BECDockArea(DockAreaWidget):
                 return
 
         restore_runtime_from_baseline(target, namespace=namespace)
-        self.delete_all()
-        self.load_profile(target)
+        self._load_profile(target, progressive=show_dialog)
 
     @SafeSlot()
     def delete_profile(self, name: str | None = None, show_dialog: bool = False) -> bool:
@@ -1271,6 +1319,7 @@ class BECDockArea(DockAreaWidget):
         Cleanup the dock area.
         """
         self.prepare_for_shutdown()
+        self._discard_profile_load()
         if self.manage_dialog is not None:
             self.manage_dialog.reject()
             self.manage_dialog = None

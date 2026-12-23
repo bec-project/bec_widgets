@@ -199,7 +199,7 @@ class WorkspaceConnection(BundleConnection):
             save_action.triggered.connect(self.target_widget.save_profile_dialog)
 
         self.components.get_action("workspace_combo").widget.currentTextChanged.connect(
-            self.target_widget.load_profile
+            self.target_widget.load_profile_progressive
         )
 
         reset_action = self.components.get_action("reset_baseline_workspace").action
@@ -218,7 +218,7 @@ class WorkspaceConnection(BundleConnection):
         if save_action.isVisible():
             save_action.triggered.disconnect(self.target_widget.save_profile_dialog)
         self.components.get_action("workspace_combo").widget.currentTextChanged.disconnect(
-            self.target_widget.load_profile
+            self.target_widget.load_profile_progressive
         )
 
         reset_action = self.components.get_action("reset_baseline_workspace").action

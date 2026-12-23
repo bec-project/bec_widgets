@@ -25,6 +25,7 @@ class DockAreaView(ViewBase):
             self,
             profile_namespace="bec",
             auto_profile_namespace=False,
+            progressive_startup=True,
             object_name="DockArea",
             rpc_exposed=False,
         )

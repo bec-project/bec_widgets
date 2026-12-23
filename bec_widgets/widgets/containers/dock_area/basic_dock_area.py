@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import inspect
 import itertools
+from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Callable, Literal, Mapping, Sequence, cast
+from typing import Any, Callable, Iterator, Literal, Mapping, Sequence, cast
 
 from bec_lib import bec_logger
 from bec_material_icons import material_icon
@@ -182,6 +183,7 @@ class DockAreaWidget(BECWidget, QWidget):
             self.dock_manager.layout().setContentsMargins(*[CARD_CANVAS_MARGIN] * 4)
 
         self._locked = False
+        self._batching_docks = False
         self._default_add_direction = (
             default_add_direction
             if default_add_direction in ("left", "right", "top", "bottom")
@@ -223,7 +225,8 @@ class DockAreaWidget(BECWidget, QWidget):
         ).action
         action.setObjectName("dockSettingsAction")
         action.setToolTip("Dock settings")
-        action.triggered.connect(lambda: self._open_dock_settings_dialog(dock, widget))
+        # Asks the dock for its widget, because loading a profile puts it in later
+        action.triggered.connect(lambda: self._open_dock_settings_dialog(dock, dock.widget()))
 
         existing = list(dock.titleBarActions())
         existing.append(action)
@@ -358,6 +361,8 @@ class DockAreaWidget(BECWidget, QWidget):
         stylesheet gives it, and the title bar while the area is hidden. In a narrow area the docks
         would be painted over the border of their card.
         """
+        if self._batching_docks:
+            return
         areas = {dock.dockAreaWidget() for dock in self.dock_manager.dockWidgetsMap().values()}
         for area in areas:
             if area is None or not isValid(area):
@@ -405,6 +410,8 @@ class DockAreaWidget(BECWidget, QWidget):
         """
         Ensure each dock has a stable parent after tab switches, re-docking, or restore.
         """
+        if self._batching_docks:
+            return
         self._connect_dock_area_parent_guards()
         for dock in self.dock_list():
             if dock is None or not isValid(dock):
@@ -462,21 +469,7 @@ class DockAreaWidget(BECWidget, QWidget):
 
         dock = CDockWidget(self.dock_manager, widget.objectName(), self)
         dock.setWidget(widget)
-        widget_min_size = widget.minimumSize()
-        widget_min_hint = widget.minimumSizeHint()
-        # Qt ADS wraps the widget in a scroll area: keep room for its vertical scroll bar, which
-        # would otherwise cover the widget and bring up a horizontal one as well
-        scroll_bar_width = 0
-        if not isinstance(widget, QAbstractScrollArea):
-            scroll_area = dock.findChild(
-                QScrollArea, options=Qt.FindChildOption.FindDirectChildrenOnly
-            )
-            scroll_bar_width = scroll_area.verticalScrollBar().sizeHint().width()
-        dock_min_size = QSize(
-            max(widget_min_size.width(), widget_min_hint.width()) + scroll_bar_width,
-            max(widget_min_size.height(), widget_min_hint.height()),
-        )
-        dock.setMinimumSize(dock_min_size)
+        self._fit_dock_minimum_to_widget(dock, widget)
         dock._dock_preferences = dict(dock_preferences or {})
         dock.setFeature(CDockWidget.DockWidgetFeature.DockWidgetDeleteOnClose, True)
         dock.setFeature(CDockWidget.DockWidgetFeature.CustomCloseHandling, True)
@@ -487,17 +480,11 @@ class DockAreaWidget(BECWidget, QWidget):
         self._customize_dock(dock, widget)
         resolved_icon = self._resolve_dock_icon(widget, dock_icon, apply_widget_icon)
 
-        close_handler = self._resolve_close_handler(widget, on_close)
-
-        def on_widget_destroyed():
-            if not isValid(dock):
-                return
-            dock.closeDockWidget()
-            dock.deleteDockWidget()
-
-        dock.closeRequested.connect(lambda: close_handler(dock))
-        if hasattr(widget, "widget_removed"):
-            widget.widget_removed.connect(on_widget_destroyed)
+        # Asks the dock for its widget, because loading a profile puts it in later
+        dock.closeRequested.connect(
+            lambda: self._resolve_close_handler(dock.widget(), on_close)(dock)
+        )
+        self._close_dock_with_widget(dock, widget)
 
         dock.setMinimumSizeHintMode(
             CDockWidget.eMinimumSizeHintMode.MinimumSizeHintFromDockWidgetMinimumSize
@@ -526,6 +513,71 @@ class DockAreaWidget(BECWidget, QWidget):
             dock.setIcon(resolved_icon)
         self._normalize_all_dock_parents()
         return dock
+
+    @contextmanager
+    def dock_batch(self) -> Iterator[None]:
+        """
+        Add several docks without checking the parents and minimum sizes of all docks every time.
+
+        The checks run once at the end.
+        """
+        self._batching_docks = True
+        try:
+            yield
+        finally:
+            self._batching_docks = False
+            self._normalize_all_dock_parents()
+            self._include_frame_in_area_minimum()
+
+    @staticmethod
+    def _fit_dock_minimum_to_widget(dock: CDockWidget, widget: QWidget) -> None:
+        """Keep the dock from getting smaller than its widget allows."""
+        widget_min_size = widget.minimumSize()
+        widget_min_hint = widget.minimumSizeHint()
+        # Qt ADS wraps the widget in a scroll area: keep room for its vertical scroll bar, which
+        # would otherwise cover the widget and bring up a horizontal one as well
+        scroll_bar_width = 0
+        if not isinstance(widget, QAbstractScrollArea):
+            scroll_area = dock.findChild(
+                QScrollArea, options=Qt.FindChildOption.FindDirectChildrenOnly
+            )
+            scroll_bar_width = scroll_area.verticalScrollBar().sizeHint().width()
+        dock_min_size = QSize(
+            max(widget_min_size.width(), widget_min_hint.width()) + scroll_bar_width,
+            max(widget_min_size.height(), widget_min_hint.height()),
+        )
+        dock.setMinimumSize(dock_min_size)
+
+    @staticmethod
+    def _close_dock_with_widget(dock: CDockWidget, widget: QWidget) -> None:
+        """Close the dock when its widget announces that it is gone."""
+
+        def on_widget_destroyed():
+            if not isValid(dock):
+                return
+            dock.closeDockWidget()
+            dock.deleteDockWidget()
+
+        if hasattr(widget, "widget_removed"):
+            widget.widget_removed.connect(on_widget_destroyed)
+
+    def _replace_dock_widget(self, dock: CDockWidget, widget: QWidget) -> None:
+        """
+        Put another widget into a dock and delete the one it held.
+
+        The dock keeps its place, title and features.
+
+        Args:
+            dock(CDockWidget): The dock.
+            widget(QWidget): The new widget.
+        """
+        previous = dock.takeWidget()
+        dock.setWidget(widget)
+        self._fit_dock_minimum_to_widget(dock, widget)
+        self._close_dock_with_widget(dock, widget)
+        self._include_frame_in_area_minimum()
+        previous.close()
+        previous.deleteLater()
 
     def _delete_dock(self, dock: CDockWidget) -> None:
         widget = dock.widget()
@@ -1614,7 +1666,15 @@ class DockAreaWidget(BECWidget, QWidget):
     @SafeSlot()
     def delete_all(self):
         """Delete all docks and their associated widgets."""
-        for dock in self.dock_list():
+        docks = self.dock_list()
+        # All widgets go first: every dock that is removed resizes the ones that are left, and
+        # with their widgets inside this lays out every plot again
+        for dock in docks:
+            widget = dock.takeWidget()
+            if widget is not None and isValid(widget):
+                widget.close()
+                widget.deleteLater()
+        for dock in docks:
             self._delete_dock(dock)
 
     def cleanup(self):

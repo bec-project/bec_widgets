@@ -1847,17 +1847,16 @@ class TestAdvancedDockAreaRestoreAndDialogs:
             patch(
                 "bec_widgets.widgets.containers.dock_area.dock_area.restore_runtime_from_baseline"
             ) as mock_restore,
-            patch.object(advanced_dock_area, "delete_all") as mock_delete_all,
-            patch.object(advanced_dock_area, "load_profile") as mock_load_profile,
+            patch.object(advanced_dock_area, "_load_profile") as mock_load_profile,
         ):
             advanced_dock_area.restore_baseline_profile(show_dialog=True)
 
+        # From the GUI the docks fill step by step, from the CLI the call returns when done
+        mock_load_profile.assert_called_once_with(profile_name, progressive=True)
         assert mock_restore.call_count == 1
         args, kwargs = mock_restore.call_args
         assert args == (profile_name,)
         assert kwargs.get("namespace") == advanced_dock_area.profile_namespace
-        mock_delete_all.assert_called_once()
-        mock_load_profile.assert_called_once_with(profile_name)
 
     def test_restore_runtime_profile_from_baseline_confirm_false(
         self, advanced_dock_area, monkeypatch
@@ -1901,8 +1900,7 @@ class TestAdvancedDockAreaRestoreAndDialogs:
             patch(
                 "bec_widgets.widgets.containers.dock_area.dock_area.restore_runtime_from_baseline"
             ) as mock_restore,
-            patch.object(advanced_dock_area, "delete_all") as mock_delete_all,
-            patch.object(advanced_dock_area, "load_profile") as mock_load_profile,
+            patch.object(advanced_dock_area, "_load_profile") as mock_load_profile,
         ):
             advanced_dock_area.restore_baseline_profile(profile_name, show_dialog=False)
 
@@ -1910,8 +1908,7 @@ class TestAdvancedDockAreaRestoreAndDialogs:
         mock_restore.assert_called_once_with(
             profile_name, namespace=advanced_dock_area.profile_namespace
         )
-        mock_delete_all.assert_called_once()
-        mock_load_profile.assert_called_once_with(profile_name)
+        mock_load_profile.assert_called_once_with(profile_name, progressive=False)
 
     def test_restore_runtime_profile_from_baseline_no_target(self, advanced_dock_area, monkeypatch):
         advanced_dock_area._current_profile_name = None

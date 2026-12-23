@@ -96,6 +96,16 @@ class WidgetStateManager:
         else:
             logger.warning("No filename or settings provided for saving state.")
 
+    def load_widget_state(self, widget: QWidget, settings: QSettings) -> None:
+        """
+        Load the state of a single widget below the managed one, together with its children.
+
+        Args:
+            widget(QWidget): The widget to load the state for.
+            settings(QSettings): The QSettings object, as written by `save_state`.
+        """
+        self._load_widget_state_qsettings(widget, settings)
+
     def _save_widget_state_qsettings(
         self, widget: QWidget, settings: QSettings, recursive: bool = True
     ):
