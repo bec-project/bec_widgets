@@ -13,8 +13,11 @@ from bec_lib.logger import bec_logger
 from bec_lib.utils.import_utils import lazy_import
 from qtpy.QtCore import Qt, QThreadPool, QTimer
 from qtpy.QtWidgets import QApplication, QWidget
+from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import RedisError
+from redis.exceptions import TimeoutError as RedisTimeoutError
 
+from bec_widgets.utils.bec_connection import ConnectionState
 from bec_widgets.utils.bec_connector import BECConnector, Worker
 from bec_widgets.utils.bec_dispatcher import BECDispatcher
 from bec_widgets.utils.container_utils import WidgetContainerUtils
@@ -453,12 +456,15 @@ class RPCServer:
         The write runs on the thread pool, one at a time: while Redis does not answer, the
         client retries for minutes, which must not freeze the GUI. Beats are skipped meanwhile.
         """
-        if self._heartbeat_worker is not None:
+        if self._heartbeat_worker is not None or not self._redis_answers():
             return
         self._heartbeat_worker = Worker(self._write_heartbeat)
         self._heartbeat_worker.signals.completed.connect(self._on_heartbeat_written)
         self._heartbeat_worker.signals.failed.connect(self._on_heartbeat_written)
         QThreadPool.globalInstance().start(self._heartbeat_worker)
+
+    def _redis_answers(self) -> bool:
+        return self.dispatcher.connection.state == ConnectionState.CONNECTED
 
     def _on_heartbeat_written(self, *_args) -> None:
         self._heartbeat_worker = None
@@ -491,15 +497,27 @@ class RPCServer:
             data[key] = self._serialize_bec_connector(val)
         if self._broadcasted_data == data:
             return
-        self._broadcasted_data = data
 
         logger.debug(f"Broadcasting registry update: {data} for {self.gui_id}")
-        self.client.connector.xadd(
-            MessageEndpoints.gui_registry_state(self.gui_id),
-            msg_dict={"data": messages.GUIRegistryStateMessage(state=data)},
-            max_size=1,
-            expire=3600,
-        )
+        try:
+            self.client.connector.xadd(
+                MessageEndpoints.gui_registry_state(self.gui_id),
+                msg_dict={"data": messages.GUIRegistryStateMessage(state=data)},
+                max_size=1,
+                expire=3600,
+            )
+        except (RedisConnectionError, RedisTimeoutError) as exc:
+            # widgets open and close without Redis too; sent again by resend_registry
+            logger.warning(f"Registry update not sent: {exc}")
+            self._broadcasted_data = {}
+            return
+        self._broadcasted_data = data
+
+    def resend_registry(self) -> None:
+        """Send the registry again after Redis did not answer for a while."""
+        self._broadcasted_data = {}
+        self.rpc_register.mark_broadcast_pending()
+        self.rpc_register.broadcast()
 
     def _serialize_bec_connector(self, connector: BECConnector, wait=False) -> dict:
         """
@@ -557,8 +575,8 @@ class RPCServer:
         """
         self.status = messages.BECStatus.IDLE
         self._heartbeat_timer.stop()
-        if self._heartbeat_worker is None:
-            # the last beat says IDLE; skipped while one is still on its way, not to block the exit
+        if self._heartbeat_worker is None and self._redis_answers():
+            # the last beat says IDLE; skipped while Redis does not answer, not to block the exit
             self._write_heartbeat()
         self.dispatcher.disconnect_slot(
             self.on_rpc_update, MessageEndpoints.gui_instructions(self.gui_id)

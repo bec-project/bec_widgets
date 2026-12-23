@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import Any
+
 import shiboken6
 from bec_lib import bec_logger
 from qtpy.QtCore import QSettings
@@ -17,6 +20,7 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
+from bec_widgets.utils.error_popups import ErrorPopupUtility
 from bec_widgets.utils.widget_io import WidgetHierarchy
 
 logger = bec_logger.logger
@@ -34,9 +38,28 @@ PROPERTY_TO_SKIP = [
 ]
 
 
+@dataclass
+class _LoadedValue:
+    """A property loaded while BEC was not connected."""
+
+    widget: QWidget
+    name: str
+    saved: Any
+    shown: Any = None
+
+    def untouched(self) -> bool:
+        """Whether the widget still shows what it made of the saved value."""
+        return shiboken6.isValid(self.widget) and self.widget.property(self.name) == self.shown
+
+
 class WidgetStateManager:
     """
     Manage saving and loading widget state to/from an INI file.
+
+    A state can also be loaded while the app runs without BEC. Widgets then refuse what they
+    cannot check, such as the names of devices. The manager remembers the loaded values: it saves
+    them in place of what the widget shows, and loads them again once BEC is connected. A property
+    that was changed in the meantime keeps its new value.
 
     Args:
         widget (QWidget): Root widget whose subtree will be serialized.
@@ -53,6 +76,8 @@ class WidgetStateManager:
         self.widget = widget
         self._serialize_from_root = bool(serialize_from_root)
         self._root_id = root_id
+        self._loaded_offline: list[_LoadedValue] = []
+        self._follows_connection = False
 
     def save_state(self, filename: str | None = None, settings: QSettings | None = None):
         """
@@ -89,12 +114,37 @@ class WidgetStateManager:
             )
         if filename:
             settings = QSettings(filename, QSettings.IniFormat)
+        elif not settings:
+            logger.warning("No filename or settings provided for loading state.")
+            return
+
+        self._loaded_offline.clear()
+        if not self._runs_offline():
             self._load_widget_state_qsettings(self.widget, settings)
-        elif settings:
-            # If settings are provided, load the state from the provided QSettings object
+            return
+        with ErrorPopupUtility().only_log():  # the widgets cannot find any device now
             self._load_widget_state_qsettings(self.widget, settings)
-        else:
-            logger.warning("No filename or settings provided for saving state.")
+        # only now: loading one property or child can change another
+        for value in self._loaded_offline:
+            value.shown = value.widget.property(value.name)
+
+    def _runs_offline(self) -> bool:
+        """Whether the app runs without BEC; the loaded state is then loaded again later."""
+        dispatcher = getattr(self.widget, "bec_dispatcher", None)
+        if dispatcher is None or dispatcher.connected:
+            return False
+        if not self._follows_connection:
+            self._follows_connection = True
+            dispatcher.connection.reconnected.connect(self._load_offline_values_again)
+        return True
+
+    def _load_offline_values_again(self) -> None:
+        """Give the widgets the values they could not check while BEC was not connected."""
+        values = [value for value in self._loaded_offline if value.untouched()]
+        self._loaded_offline.clear()
+        for value in values:
+            if shiboken6.isValid(value.widget):
+                value.widget.setProperty(value.name, value.saved)
 
     def _save_widget_state_qsettings(
         self, widget: QWidget, settings: QSettings, recursive: bool = True
@@ -115,6 +165,11 @@ class WidgetStateManager:
 
         meta = widget.metaObject()
         widget_name = self._get_full_widget_name(widget)
+        loaded_offline = {
+            value.name: value.saved
+            for value in self._loaded_offline
+            if value.widget is widget and value.untouched()
+        }
         settings.beginGroup(widget_name)
         for i in range(meta.propertyCount()):
             prop = meta.property(i)
@@ -128,7 +183,7 @@ class WidgetStateManager:
             ):
                 continue
 
-            value = widget.property(name)
+            value = loaded_offline[name] if name in loaded_offline else widget.property(name)
             if isinstance(value, QIcon):
                 continue
             settings.setValue(name, value)
@@ -174,6 +229,7 @@ class WidgetStateManager:
 
         meta = widget.metaObject()
         widget_name = self._get_full_widget_name(widget)
+        offline = self._runs_offline()
         settings.beginGroup(widget_name)
         for i in range(meta.propertyCount()):
             prop = meta.property(i)
@@ -183,6 +239,9 @@ class WidgetStateManager:
             if settings.contains(name):
                 value = settings.value(name)
                 widget.setProperty(name, value)
+                # what every QWidget has (its size, ...) does not depend on BEC
+                if offline and QWidget.staticMetaObject.indexOfProperty(name) < 0:
+                    self._loaded_offline.append(_LoadedValue(widget, name, value))
         settings.endGroup()
 
         if not recursive:

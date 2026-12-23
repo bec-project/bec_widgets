@@ -5,6 +5,7 @@ import os
 import time
 import traceback
 import uuid
+import weakref
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
@@ -104,6 +105,8 @@ class BECConnector:
 
     USER_ACCESS = ["_config_dict", "_get_all_rpc", "_rpc_id"]
     EXIT_HANDLERS = {}
+    # widgets that use the BEC shortcuts (self.dev, self.scans, ...), refreshed on reconnect
+    _SHORTCUT_USERS: weakref.WeakSet = weakref.WeakSet()
     widget_removed = Signal()
     name_established = Signal(str)
 
@@ -539,12 +542,28 @@ class BECConnector:
             return self
 
     def get_bec_shortcuts(self):
-        """Get BEC shortcuts for the widget."""
+        """Get BEC shortcuts for the widget.
+
+        In an app started without Redis they are empty (no devices, no scans) and are filled in
+        again once the client connects.
+        """
         self.dev = self.client.device_manager.devices
         self.scans = self.client.scans
         self.queue = self.client.queue
         self.scan_storage = self.queue.scan_storage
         self.dap = self.client.dap
+        BECConnector._SHORTCUT_USERS.add(self)
+
+    @classmethod
+    def refresh_bec_shortcuts(cls) -> None:
+        """Get the BEC shortcuts again for all widgets that use them, after the client connected."""
+        for widget in list(cls._SHORTCUT_USERS):
+            if not shb.isValid(widget) or widget._destroyed:
+                continue
+            widget.get_bec_shortcuts()
+            validator = getattr(widget, "entry_validator", None)
+            if validator is not None:
+                validator.devices = widget.dev
 
     def update_client(self, client) -> None:
         """Update the client and device manager from BEC and create object for BEC shortcuts.

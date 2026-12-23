@@ -1,23 +1,34 @@
 from __future__ import annotations
 
 import collections
+import copy
 import random
 import string
+import threading
 import time
 import weakref
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, DefaultDict, Hashable
 
 import redis
+from bec_lib.callback_handler import EventType
 from bec_lib.client import BECClient
 from bec_lib.data_api import ScanTarget, SourceKey
+from bec_lib.devicemanager import DeviceManagerBase
 from bec_lib.logger import bec_logger
 from bec_lib.redis_connector import MessageObject, RedisConnector
-from bec_lib.redis_connector.managed_redis_connection import ManagedRedisConnection
+from bec_lib.redis_connector.managed_redis_connection import (
+    ManagedRedisConnection,
+    _CancellableRetry,
+)
+from bec_lib.scan_history import ScanHistory
+from bec_lib.scan_manager import ScanManager
 from bec_lib.service_config import ServiceConfig
 from qtpy.QtCore import Signal as pyqtSignal
 
+from bec_widgets.utils.bec_connection import BECConnection
 from bec_widgets.utils.error_popups import SafeSlot
+from bec_widgets.utils.offline_connector import OfflineConnector
 from bec_widgets.utils.qt_data_subscription import QtDataSubscription
 from bec_widgets.utils.qt_owned_callback import QtOwnedCallback
 from bec_widgets.utils.rpc_logging import elapsed_seconds, format_elapsed
@@ -118,7 +129,48 @@ class QtThreadSafeCallback(QtOwnedCallback):
         self.cb_signal.emit(msg_content, metadata)
 
 
+class _NoWaitOnGuiThreadRetry(_CancellableRetry):
+    """The retry policy of bec_lib, except that the GUI thread does not wait for Redis.
+
+    Without Redis, bec_lib retries every operation for minutes. On the GUI thread that would
+    freeze the whole application. There an operation gets one more try, enough to replace a
+    connection that Redis closed meanwhile, and then raises its connection error.
+    """
+
+    def call_with_retry(self, do, fail, *args, **kwargs):
+        # not current_thread(), which leaves a dummy thread behind for every Qt pool thread
+        if threading.get_ident() != threading.main_thread().ident:
+            return super().call_with_retry(do, fail, *args, **kwargs)
+        policy = _CancellableRetry(
+            self._backoff, min(self._retries, 1), self._supported_errors, self._stop_event
+        )
+        return policy.call_with_retry(do, fail, *args, **kwargs)
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> _NoWaitOnGuiThreadRetry:
+        # as in the parent class: own backoff state, shared stop event
+        return type(self)(
+            copy.deepcopy(self._backoff, memo),
+            self._retries,
+            self._supported_errors,
+            self._stop_event,
+        )
+
+
 class QtManagedRedisConnection(ManagedRedisConnection):
+    CONNECT_TIMEOUT_S = 2.0
+    """How long to wait for a server that does not even refuse the connection."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("socket_connect_timeout", self.CONNECT_TIMEOUT_S)
+        super().__init__(*args, **kwargs)
+
+    def _get_retry_policy(self) -> _NoWaitOnGuiThreadRetry:
+        # pylint: disable=protected-access
+        policy = super()._get_retry_policy()
+        return _NoWaitOnGuiThreadRetry(
+            policy._backoff, policy._retries, policy._supported_errors, self._retry_stop_event
+        )
+
     def _execute_callback(self, cb, msg, kwargs):
         if not isinstance(cb, QtThreadSafeCallback):
             return super()._execute_callback(cb, msg, kwargs)
@@ -191,17 +243,105 @@ class BECDispatcher:
                 self.client.shutdown()
             self.client._BECClient__init_params["connector_cls"] = QtRedisConnector
 
-        try:
-            self.client.start()
-        except redis.exceptions.ConnectionError:
-            logger.warning("Could not connect to Redis, skipping start of BECClient.")
+        self.start_client()
 
         register_serializer_extension()
+
+        self._gui_id = gui_id
+        self._offline_connector: OfflineConnector | None = None
+        self.connection = BECConnection(self, connected=bool(self.client.started))
+        if not self.connection.connected:
+            self.go_offline()
+            logger.warning("Started without a connection to Redis.")
 
         logger.success("Initialized BECDispatcher")
 
         self.start_cli_server(gui_id=gui_id)
         self._initialized = True
+
+    @property
+    def connected(self) -> bool:
+        """Whether the client runs, so that its devices, scans and data are known."""
+        return self.connection.connected
+
+    def start_client(self) -> None:
+        """Start the client. Without an answer from Redis it is left not started."""
+        try:
+            self.client.start()
+        except (redis.exceptions.ConnectionError, redis.exceptions.TimeoutError):
+            # the client itself only handles a refused connection
+            logger.warning("Could not connect to Redis, skipping start of BECClient.")
+            if self.client.started:
+                self.client.shutdown()
+
+    def go_offline(self) -> None:
+        """Let the widgets work without Redis: at startup, or when the connection is lost.
+
+        The client gets an ``OfflineConnector``. A client that could not start also gets its
+        services without content (no devices, no scans), so that widgets need no checks.
+        """
+        client = self.client
+        if isinstance(client.connector, OfflineConnector):
+            return
+        if self._offline_connector is None:
+            self._offline_connector = OfflineConnector(client.connector)
+        else:
+            self._offline_connector.set_connector(client.connector)
+        client.connector = self._offline_connector
+        if not client.started:
+            self._add_empty_services()
+
+    def _add_empty_services(self) -> None:
+        """Give a client that is not started the services widgets read from, without content.
+
+        They are the ones of bec_lib, on a connector of their own: the client replaces them when
+        it starts, so their subscriptions must not be made then.
+        """
+        client, connector = self.client, self.client.connector
+        client.connector = OfflineConnector(connector.connector)
+        try:
+            client.device_manager = DeviceManagerBase(client)
+            client.queue = ScanManager(client.connector)
+            client.history = ScanHistory(client, load_threaded=False)
+            client.scans = None
+        finally:
+            client.connector = connector
+
+    def go_online(self, client_started: bool) -> None:
+        """Make the subscriptions kept while Redis did not answer. GUI thread.
+
+        Called by ``BECConnection`` once Redis answers.
+
+        Args:
+            client_started (bool): Whether the client was started just now, i.e. the app had
+                started without Redis: the widgets then get their devices and scans.
+        """
+        self.cleanup_dead_slots()
+        offline, self._offline_connector = self._offline_connector, None
+        if offline is not None:
+            if isinstance(self.client.connector, OfflineConnector):
+                self.client.connector = offline.connector
+            count = offline.connect(self.client.connector)
+            logger.info(f"Made {count} subscription(s) kept while Redis did not answer")
+        if client_started:
+            # pylint: disable=import-outside-toplevel
+            from bec_widgets.utils.bec_connector import BECConnector
+
+            BECConnector.refresh_bec_shortcuts()
+            self.client.callbacks.run(EventType.DEVICE_UPDATE, "reload", {})
+        if self.cli_server is None:
+            self.start_cli_server(gui_id=self._gui_id)
+        else:
+            self.cli_server.resend_registry()
+
+    def open_data_subscriptions(self) -> None:
+        """Open the data subscriptions that were asked for while the client was not started."""
+        for subscription in list(self._data_subscriptions):
+            try:
+                subscription.open()
+            except Exception as exc:  # pylint: disable=broad-except
+                # e.g. a stored scan BEC does not know; the other plots still get their data
+                logger.warning(f"Could not subscribe to {subscription.sources}: {exc}")
 
     @classmethod
     def reset_singleton(cls):

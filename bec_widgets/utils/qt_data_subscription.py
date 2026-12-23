@@ -31,11 +31,15 @@ from bec_widgets.utils.qt_owned_callback import QtOwnedCallback
 
 if TYPE_CHECKING:  # pragma: no cover
     from bec_lib.client import BECClient
+    from bec_lib.data_api import DataAPI
 
 
 class QtDataSubscription(QtOwnedCallback):
     """
     One DataAPI subscription delivered to a slot on the Qt thread.
+
+    Without a started client (the app runs without BEC) it only holds what was asked for and
+    reports that nothing is bound, until the dispatcher calls :meth:`open`.
 
     The slot and its owner are held as :class:`QtOwnedCallback` describes, with the same
     checks before every delivery as for the slots of Redis topics.
@@ -124,19 +128,36 @@ class QtDataSubscription(QtOwnedCallback):
         # assigned.
         self._raw.connect(self._filter, Qt.QueuedConnection)
         self._raw_progress.connect(self._emit_progress, Qt.QueuedConnection)
-        self._api = client.data_api
-        self._subscription: Subscription = self._api.subscribe(
-            sources=sources,
-            scan=scan,
-            callback=self._deliver,
-            update_rate=update_rate,
-            max_buffer_size=max_buffer_size,
-            size_limit_bytes=size_limit_bytes,
-            progress_callback=self._deliver_progress,
-            force_source=force_source,
-            devices=devices,
-            pair_sources=pair_sources,
+        self._client = client
+        self._api: DataAPI | None = None
+        self._subscription: Subscription | None = None
+        # what the subscription is opened with, kept up to date until then
+        self._options = {
+            "sources": sources,
+            "scan": scan,
+            "update_rate": update_rate,
+            "max_buffer_size": max_buffer_size,
+            "size_limit_bytes": size_limit_bytes,
+            "force_source": force_source,
+            "devices": devices,
+            "pair_sources": pair_sources,
             **options,
+        }
+        if client.started:
+            self.open()
+
+    def open(self) -> None:
+        """
+        Subscribe at the DataAPI. The client has to be started. Does nothing when open or closed.
+
+        Raises:
+            ValueError: As the constructor.
+        """
+        if self._subscription is not None or not self._active:
+            return
+        self._api = self._client.data_api
+        self._subscription = self._api.subscribe(
+            callback=self._deliver, progress_callback=self._deliver_progress, **self._options
         )
 
     # --- api-thread side -----------------------------------------------------
@@ -193,17 +214,17 @@ class QtDataSubscription(QtOwnedCallback):
     @property
     def groups(self) -> dict:
         """Correlation groups of the current binding (label -> sources)."""
-        return self._subscription.groups
+        return {} if self._subscription is None else self._subscription.groups
 
     @property
     def routes(self) -> dict:
         """The data source serving each bound source."""
-        return self._subscription.routes
+        return {} if self._subscription is None else self._subscription.routes
 
     @property
     def unbound_sources(self) -> list:
         """Declared sources that are not delivering."""
-        return self._subscription.unbound_sources
+        return [] if self._subscription is None else self._subscription.unbound_sources
 
     def request_view(
         self, source: SourceKey, start: int, stop: int, max_points: int = 4000
@@ -220,7 +241,7 @@ class QtDataSubscription(QtOwnedCallback):
         Returns:
             bool: Whether the request was taken; the rows arrive in a later update.
         """
-        if not self._active:
+        if not self._active or self._subscription is None:
             return False
         return self._subscription.request_view(source, start, stop, max_points)
 
@@ -232,7 +253,9 @@ class QtDataSubscription(QtOwnedCallback):
             update_rate (float | None): Most live updates a second, in Hz; ``None``
                 delivers every update.
         """
-        self._subscription.set_update_rate(update_rate)
+        self._options["update_rate"] = update_rate
+        if self._subscription is not None:
+            self._subscription.set_update_rate(update_rate)
 
     def set_max_buffer_size(self, max_buffer_size: int | None) -> None:
         """
@@ -242,32 +265,37 @@ class QtDataSubscription(QtOwnedCallback):
             max_buffer_size (int | None): Most points kept per source; ``None`` keeps
                 every point. A smaller value drops the oldest points at once.
         """
-        self._subscription.set_max_buffer_size(max_buffer_size)
+        self._options["max_buffer_size"] = max_buffer_size
+        if self._subscription is not None:
+            self._subscription.set_max_buffer_size(max_buffer_size)
 
     @property
     def scan_id(self) -> str | None:
         """The currently bound scan id."""
-        return self._subscription.scan_id
+        return None if self._subscription is None else self._subscription.scan_id
 
     @property
     def sources(self) -> list[SourceKey]:
         """The declared source set."""
-        return self._subscription.sources
+        if self._subscription is not None:
+            return self._subscription.sources
+        devices = self._options["devices"] or []
+        return list(self._options["sources"] or [(device, device) for device in devices])
 
     @property
     def healthy(self) -> bool:
         """Whether every declared source is currently delivering."""
-        return not self._subscription.unbound_sources
+        return self._subscription is not None and not self._subscription.unbound_sources
 
     @property
     def size_gated(self) -> bool:
         """Whether delivery is withheld pending :meth:`confirm_size`."""
-        return bool(self._subscription.size_gated)
+        return self._subscription is not None and bool(self._subscription.size_gated)
 
     @property
     def estimated_bytes(self) -> int | None:
         """Estimated payload size of the bound scan, if the backend knows it."""
-        return self._subscription.estimated_bytes
+        return None if self._subscription is None else self._subscription.estimated_bytes
 
     def confirm_size(self) -> None:
         """
@@ -276,11 +304,15 @@ class QtDataSubscription(QtOwnedCallback):
         Returns immediately: the file read runs on the backend's worker
         thread and the data arrives later through :attr:`updated`.
         """
-        self._subscription.confirm_size()
+        if self._subscription is not None:
+            self._subscription.confirm_size()
 
     def set_sources(self, sources: list[SourceKey]) -> None:
         """Atomically replace the source set."""
-        self._subscription.set_sources(sources)
+        if self._subscription is not None:
+            self._subscription.set_sources(sources)
+        else:
+            self._options.update(sources=sources, devices=None)
 
     def close(self) -> None:
         """
@@ -294,6 +326,7 @@ class QtDataSubscription(QtOwnedCallback):
         self.invalidate()
         if self._progress is not None:
             self._progress.invalidate()
-        self._subscription.close()
+        if self._subscription is not None:
+            self._subscription.close()
         # On the GUI thread's next turn: no data thread is inside this object any more.
         self.deleteLater()

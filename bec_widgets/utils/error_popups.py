@@ -1,6 +1,7 @@
 import functools
 import sys
 import traceback
+from contextlib import contextmanager
 from typing import Any, Callable, Literal
 
 import shiboken6
@@ -351,6 +352,7 @@ class _ErrorPopupUtility(QObject):
         super().__init__(parent=parent)
         self.error_occurred.connect(self.show_error_message)
         self.enable_error_popup = False
+        self._only_log = False
         self._initialized = True
         sys.excepthook = self.custom_exception_hook
 
@@ -415,7 +417,21 @@ class _ErrorPopupUtility(QObject):
     def get_error_message(self, exctype, value, tb):
         return "".join(traceback.format_exception(exctype, value, tb))
 
+    @contextmanager
+    def only_log(self):
+        """Within this context, slots and properties log their errors and open no popup.
+
+        For errors that are expected and come in numbers, e.g. from all widgets of a profile.
+        """
+        before, self._only_log = self._only_log, True
+        try:
+            yield
+        finally:
+            self._only_log = before
+
     def custom_exception_hook(self, exctype, value, tb, popup_error=False):
+        if popup_error and self._only_log:
+            return  # the slot or property logs it
         if popup_error or self.enable_error_popup:
             self.error_occurred.emit(
                 "Method error" if popup_error else "Application Error",
