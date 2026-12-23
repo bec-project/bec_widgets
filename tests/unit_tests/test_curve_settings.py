@@ -305,6 +305,23 @@ def test_custom_curves_can_be_styled_and_removed(waveform):
     assert first.opts["symbol"] is None
 
 
+def test_custom_curves_can_be_fitted(waveform):
+    waveform.plot(x=[1, 2, 3], y=[4, 5, 6], label="custom")
+    model = CurveSettingsModel(waveform, parent=waveform)
+    model.add_fit(model.drafts[0])
+    model.apply()
+    assert waveform.get_curve("custom-GaussianModel").config.parent_label == "custom"
+    assert labels(model) == ["custom", "custom-GaussianModel"]
+
+
+def test_apply_keeps_a_custom_curve_that_was_plotted_in_the_meantime(waveform, model):
+    model.add_curve("bpm4i")
+    custom = waveform.plot(x=[1, 2], y=[1, 2], label="custom")
+    model.apply()
+    assert custom in waveform.curves
+    assert set(labels(model)) == {"custom", "bpm4i-bpm4i"}
+
+
 def test_apply_keeps_oversampling_and_parameters_of_a_fit(waveform):
     waveform.plot(arg1="bpm4i")
     waveform.add_dap_curve(

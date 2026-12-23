@@ -128,6 +128,7 @@ class CurveSettingsModel(QObject):
         super().__init__(parent)
         self.waveform = waveform
         self.drafts: list[CurveDraft] = []
+        self._custom_labels: set[str] = set()  # not those plotted while the dialog is open
         self.selected: CurveDraft | None = None
         self.x_mode = "auto"
         self.x_device = ""
@@ -162,6 +163,7 @@ class CurveSettingsModel(QObject):
                     fit_draft = self._draft_of(fit, "dap", parent=draft)
                     fit_draft.models = fit_models(fit.config.signal.dap) or [DEFAULT_FIT_MODEL]
                     self.drafts.append(fit_draft)
+        self._custom_labels = {draft.label for draft in self.drafts if draft.kind == "custom"}
         self.selected = next(
             (draft for draft in self.drafts if draft.label == selected_label),
             self.drafts[0] if self.drafts else None,
@@ -445,7 +447,7 @@ class CurveSettingsModel(QObject):
 
         kept = {draft.original_label for draft in self.drafts if draft.kind == "custom"}
         for curve in waveform.configured_curves:
-            if curve.config.source == "custom" and curve.name() not in kept:
+            if curve.name() in self._custom_labels - kept:
                 waveform.remove_curve(curve.name())
 
         configs = [self._export(draft) for draft in self.drafts if draft.kind != "custom"]
