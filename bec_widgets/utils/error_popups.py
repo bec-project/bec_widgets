@@ -6,7 +6,7 @@ from typing import Any, Callable, Literal
 import shiboken6
 from bec_lib.logger import bec_logger
 from louie.saferef import safe_ref
-from qtpy.QtCore import Property, QObject, Qt, Signal, Slot
+from qtpy.QtCore import Property, QObject, Signal, Slot
 from qtpy.QtWidgets import (
     QApplication,
     QLabel,
@@ -17,6 +17,8 @@ from qtpy.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+from bec_widgets.utils.traceback_parser import parse_traceback
 
 logger = bec_logger.logger
 
@@ -356,19 +358,19 @@ class _ErrorPopupUtility(QObject):
 
     @SafeSlot(str, str, QWidget)
     def show_error_message(self, title, message, widget):
-        detailed_text = self.format_traceback(message)
-        error_message = self.parse_error_message(detailed_text)
+        """
+        Show an error in the error dialog.
 
-        msg = QMessageBox(widget)
-        msg.setIcon(QMessageBox.Critical)
-        msg.setWindowTitle(title)
-        msg.setText(error_message)
-        msg.setStandardButtons(QMessageBox.Ok)
-        msg.setDetailedText(detailed_text)
-        msg.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        msg.setMinimumWidth(600)
-        msg.setMinimumHeight(400)
-        msg.exec_()
+        Args:
+            title(str): Title of the dialog.
+            message(str): The traceback of the error.
+            widget(QWidget | None): Widget the error belongs to.
+        """
+        # The dialog uses SafeSlot itself.
+        # pylint: disable-next=import-outside-toplevel
+        from bec_widgets.utils.error_dialog import ErrorDialog
+
+        ErrorDialog.show_error(title, message, widget)
 
     def show_property_error(self, title, message, widget):
         """
@@ -376,41 +378,18 @@ class _ErrorPopupUtility(QObject):
         """
         self.error_occurred.emit(title, message, widget)
 
-    def format_traceback(self, traceback_message: str) -> str:
+    def parse_error_message(self, traceback_message: str) -> str:
         """
-        Format the traceback message to be displayed in the error popup by adding indentation to each line.
+        Get the line of a traceback that says what went wrong.
 
         Args:
-            traceback_message(str): The traceback message to be formatted.
+            traceback_message(str): The traceback.
 
         Returns:
-            str: The formatted traceback message.
+            str: The first line of the message of the exception raised last.
         """
-        formatted_lines = []
-        lines = traceback_message.split("\n")
-        for line in lines:
-            formatted_lines.append("    " + line)  # Add indentation to each line
-        return "\n".join(formatted_lines)
-
-    def parse_error_message(self, traceback_message):
-        lines = traceback_message.split("\n")
-        error_message = "Error occurred. See details."
-        capture = False
-        captured_message = []
-
-        for line in lines:
-            if "raise" in line:
-                capture = True
-                continue
-            if capture:
-                if line.strip() and not line.startswith("  File "):
-                    captured_message.append(line.strip())
-                else:
-                    break
-
-        if captured_message:
-            error_message = " ".join(captured_message)
-        return error_message
+        exceptions = parse_traceback(traceback_message)
+        return exceptions[0].headline if exceptions else "Error occurred. See details."
 
     def get_error_message(self, exctype, value, tb):
         return "".join(traceback.format_exception(exctype, value, tb))

@@ -55,6 +55,7 @@ from bec_widgets.tests.utils import (
 )
 from bec_widgets.utils import bec_dispatcher as bec_dispatcher_module
 from bec_widgets.utils import error_popups
+from bec_widgets.utils.error_dialog import ErrorDialog
 from bec_widgets.utils.rpc_register import RPCRegister
 from bec_widgets.widgets.containers.main_window.addons.notification_center.notification_banner import (
     BECNotificationBroker,
@@ -188,9 +189,10 @@ def clean_singleton():
 @pytest.fixture(autouse=True)
 def suppress_message_box(monkeypatch):
     """
-    Auto-suppress any QMessageBox.exec_ calls by returning Ok immediately.
+    Auto-suppress any QMessageBox.exec_ calls by returning Ok immediately, and the error dialog.
     """
     monkeypatch.setattr(QMessageBox, "exec_", lambda *args, **kwargs: QMessageBox.Ok)
+    monkeypatch.setattr(ErrorDialog, "show_error", lambda *args, **kwargs: None)
 
 
 @pytest.fixture
