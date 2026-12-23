@@ -4,8 +4,8 @@ import pytest
 import shiboken6
 from bec_lib.logger import bec_logger
 from qtpy.QtCore import QObject, Qt, Signal
-from qtpy.QtWidgets import QMessageBox
 
+from bec_widgets.utils.error_dialog import ErrorDialog
 from bec_widgets.utils.error_popups import ErrorPopupUtility, ExampleWidget, SafeProperty, SafeSlot
 
 
@@ -63,8 +63,8 @@ def widget(qtbot):
     test_widget.close()
 
 
-@patch.object(QMessageBox, "exec_", return_value=QMessageBox.Ok)
-def test_show_error_message_global(mock_exec, widget, qtbot):
+@patch.object(ErrorDialog, "show_error")
+def test_show_error_message_global(mock_show_error, widget, qtbot):
     """
     Test that an error popup is shown if global error popups are enabled
     and the error_occurred signal is emitted manually.
@@ -76,12 +76,12 @@ def test_show_error_message_global(mock_exec, widget, qtbot):
         error_utility.error_occurred.emit("Test Error", "This is a test error message.", widget)
 
     assert blocker.signal_triggered
-    assert mock_exec.called
+    assert mock_show_error.called
 
 
 @pytest.mark.parametrize("global_pop", [False, True])
-@patch.object(QMessageBox, "exec_", return_value=QMessageBox.Ok)
-def test_slot_with_popup_on_error(mock_exec, widget, qtbot, global_pop):
+@patch.object(ErrorDialog, "show_error")
+def test_slot_with_popup_on_error(mock_show_error, widget, qtbot, global_pop):
     """
     If the slot is decorated with @SafeSlot(popup_error=True),
     we always expect a popup on error (and a signal) even if global popups are off.
@@ -93,13 +93,15 @@ def test_slot_with_popup_on_error(mock_exec, widget, qtbot, global_pop):
         widget.method_with_error_handling()
 
     assert blocker.signal_triggered
-    assert mock_exec.called  # Because popup_error=True forces popup
+    assert mock_show_error.called  # Because popup_error=True forces popup
 
 
 @pytest.mark.parametrize("global_pop", [False, True])
 @patch.object(bec_logger.logger, "error")
-@patch.object(QMessageBox, "exec_", return_value=QMessageBox.Ok)
-def test_slot_no_popup_by_default_on_error(mock_exec, mock_log_error, widget, qtbot, global_pop):
+@patch.object(ErrorDialog, "show_error")
+def test_slot_no_popup_by_default_on_error(
+    mock_show_error, mock_log_error, widget, qtbot, global_pop
+):
     """
     If the slot is decorated with @SafeSlot() (no popup_error=True),
     we never show a popup, even if global popups are on,
@@ -112,7 +114,7 @@ def test_slot_no_popup_by_default_on_error(mock_exec, mock_log_error, widget, qt
     with qtbot.assertNotEmitted(error_utility.error_occurred):
         widget.method_without_error_handling()
 
-    assert not mock_exec.called
+    assert not mock_show_error.called
 
     # Confirm logger.error(...) was called
     mock_log_error.assert_called_once()
@@ -123,8 +125,8 @@ def test_slot_no_popup_by_default_on_error(mock_exec, mock_log_error, widget, qt
 
 @pytest.mark.parametrize("global_pop", [False, True])
 @patch.object(bec_logger.logger, "error")
-@patch.object(QMessageBox, "exec_", return_value=QMessageBox.Ok)
-def test_safe_property_getter_error(mock_exec, mock_log_error, qtbot, global_pop):
+@patch.object(ErrorDialog, "show_error")
+def test_safe_property_getter_error(mock_show_error, mock_log_error, qtbot, global_pop):
     """
     If a property getter raises an error, we log it by default.
     (No popup is shown unless code specifically calls it.)
@@ -138,8 +140,8 @@ def test_safe_property_getter_error(mock_exec, mock_log_error, qtbot, global_pop
     val = test_obj.my_value
     assert val == -1
 
-    # No popup => mock_exec not called
-    assert not mock_exec.called
+    # No popup => mock_show_error not called
+    assert not mock_show_error.called
 
     # logger.error(...) is called once
     mock_log_error.assert_called_once()
@@ -150,8 +152,8 @@ def test_safe_property_getter_error(mock_exec, mock_log_error, qtbot, global_pop
 
 @pytest.mark.parametrize("global_pop", [False, True])
 @patch.object(bec_logger.logger, "error")
-@patch.object(QMessageBox, "exec_", return_value=QMessageBox.Ok)
-def test_safe_property_setter_error(mock_exec, mock_log_error, qtbot, global_pop):
+@patch.object(ErrorDialog, "show_error")
+def test_safe_property_setter_error(mock_show_error, mock_log_error, qtbot, global_pop):
     """
     If a property setter raises an error, we log it by default.
     (No popup is shown unless code specifically calls it.)
@@ -163,8 +165,8 @@ def test_safe_property_setter_error(mock_exec, mock_log_error, qtbot, global_pop
     # Setting to -999 triggers setter error => logs => property returns None
     test_obj.my_value = -999
 
-    # No popup => mock_exec not called
-    assert not mock_exec.called
+    # No popup => mock_show_error not called
+    assert not mock_show_error.called
 
     # logger.error(...) is called once
     mock_log_error.assert_called_once()
