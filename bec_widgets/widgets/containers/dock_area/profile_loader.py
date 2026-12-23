@@ -239,7 +239,11 @@ class ProfileLoadJob(QObject):
             return
         widget.setObjectName(name)
         self._area._replace_dock_widget(self._area.dock_map()[name], widget)
-        self._area.state_manager.load_widget_state(widget, self.settings)
+        try:
+            self._area.state_manager.load_widget_state(widget, self.settings)
+        except Exception:  # pylint: disable=broad-exception-caught
+            # The widget works with its defaults, and the docks after it still have to be filled
+            logger.exception(f"Could not restore the settings of '{name}'")
 
     def _placeholder(self, name: str) -> DockPlaceholder | None:
         dock = self._area.dock_map().get(name)

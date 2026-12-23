@@ -185,15 +185,17 @@ class WidgetStateManager:
         meta = widget.metaObject()
         widget_name = self._get_full_widget_name(widget)
         settings.beginGroup(widget_name)
-        for i in range(meta.propertyCount()):
-            prop = meta.property(i)
-            name = prop.name()
-            if name in PROPERTY_TO_SKIP:
-                continue
-            if settings.contains(name):
-                value = settings.value(name)
-                widget.setProperty(name, value)
-        settings.endGroup()
+        try:
+            for i in range(meta.propertyCount()):
+                prop = meta.property(i)
+                name = prop.name()
+                if name in PROPERTY_TO_SKIP:
+                    continue
+                if settings.contains(name):
+                    value = settings.value(name)
+                    widget.setProperty(name, value)
+        finally:
+            settings.endGroup()
 
         if not recursive:
             return

@@ -180,6 +180,18 @@ def test_a_broken_widget_does_not_stop_the_others(dock_area, monkeypatch):
     assert dock_area.widget_map()["plot"].title == "Saved title"
 
 
+def test_settings_that_cannot_be_restored_do_not_stop_the_others(dock_area, monkeypatch, qtbot):
+    def refuse(widget, _settings):
+        raise ValueError(f"{widget.objectName()} does not take its settings")
+
+    monkeypatch.setattr(dock_area.state_manager, "load_widget_state", refuse)
+
+    with qtbot.waitSignal(dock_area.profile_load_finished, timeout=10_000):
+        dock_area.load_profile_progressive("bench")
+
+    assert _classes(dock_area) == BENCH
+
+
 def test_docks_work_as_usual_after_the_load(dock_area):
     dock_area.load_profile("bench")
     plot = dock_area.widget_map()["plot"]
