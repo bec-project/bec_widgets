@@ -138,13 +138,10 @@ class DapComboBox(BECWidget, QComboBox):
         """
         if self._validate_dap_model(fit_name):
             self._is_valid_input = True
-            self.setStyleSheet("border: 1px solid transparent;")
+            self.setStyleSheet("")
         else:
             self._is_valid_input = False
-            if self.isEnabled():
-                self.setStyleSheet("border: 1px solid red;")
-            else:
-                self.setStyleSheet("border: 1px solid transparent;")
+            self.setStyleSheet("QComboBox { border: 1px solid red; }" if self.isEnabled() else "")
 
     @Slot(str)
     def select_x_axis(self, x_axis: str):
