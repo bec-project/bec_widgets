@@ -1,4 +1,5 @@
 from bec_lib.logger import bec_logger
+from qtpy.QtCore import Signal
 from qtpy.QtGui import QCloseEvent
 from qtpy.QtWidgets import QDialog, QDialogButtonBox, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
@@ -14,7 +15,12 @@ class SettingWidget(QWidget):
 
     Args:
         target_widget (QWidget): The widget that the settings will be taken from and applied to.
+
+    Signals:
+        can_apply_changed: The result of can_apply() may have changed.
     """
+
+    can_apply_changed = Signal()
 
     def __init__(self, parent=None, *args, **kwargs):
         super().__init__(parent, *args, **kwargs)
@@ -23,6 +29,12 @@ class SettingWidget(QWidget):
 
     def set_target_widget(self, target_widget: QWidget):
         self.target_widget = target_widget
+
+    def can_apply(self) -> bool:
+        """
+        Whether the settings can be applied as they are. The dialog offers OK and Apply only then.
+        """
+        return True
 
     @SafeSlot()
     def accept_changes(self):
@@ -105,6 +117,18 @@ class SettingsDialog(QDialog):
         ok_button = self.button_box.button(QDialogButtonBox.Ok)
         ok_button.setDefault(True)
         ok_button.setAutoDefault(True)
+
+        self.widget.can_apply_changed.connect(self._update_buttons)
+        self._update_buttons()
+
+    @SafeSlot()
+    def _update_buttons(self):
+        """
+        Offer OK and Apply only for settings that can be applied.
+        """
+        can_apply = self.widget.can_apply()
+        self.apply_button.setEnabled(can_apply)
+        self.button_box.button(QDialogButtonBox.Ok).setEnabled(can_apply)
 
     @SafeSlot()
     def accept(self):

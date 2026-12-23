@@ -2446,13 +2446,23 @@ class Waveform(PlotBase):
         else:
             self.set_plot_warning(None)
 
-    def compatible_x_devices(self) -> list[str] | None:
-        """Devices that can serve as x for every device curve (None: no filter applies)."""
-        anchors = [
-            (curve.config.signal.device, curve.config.signal.signal)
-            for curve in self.curves
-            if curve.config.source == "device" and curve.config.signal is not None
-        ]
+    def compatible_x_devices(
+        self, sources: list[tuple[str, str]] | None = None
+    ) -> list[str] | None:
+        """
+        Devices that can serve as x for every device curve (None: no filter applies).
+
+        Args:
+            sources(list[tuple[str, str]] | None): Device and signal of the curves to check
+                instead of the plotted ones, e.g. while they are still edited.
+        """
+        anchors = sources
+        if anchors is None:
+            anchors = [
+                (curve.config.signal.device, curve.config.signal.signal)
+                for curve in self.curves
+                if curve.config.source == "device" and curve.config.signal is not None
+            ]
         return self.compatible_devices(anchors, scan=self._data_api_scan)
 
     ################################################################################
