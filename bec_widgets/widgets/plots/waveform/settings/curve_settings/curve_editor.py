@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from bec_qthemes import css, theme_colors, theme_icon
-from qtpy.QtCore import QPointF, QRectF, QSignalBlocker, QSize, Qt, Signal
+from qtpy.QtCore import QPointF, QRectF, QSignalBlocker, QSize, Signal
 from qtpy.QtGui import QColor, QPainter, QPainterPath, QPen
 from qtpy.QtWidgets import (
     QAbstractButton,

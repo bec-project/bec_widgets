@@ -58,6 +58,9 @@ class AddCurveField(DeviceComboBox):
         device_chosen: Name of the chosen device.
     """
 
+    PLUGIN = False
+    RPC = False
+
     device_chosen = Signal(str)
 
     def __init__(self, parent: QWidget | None = None, client=None):
