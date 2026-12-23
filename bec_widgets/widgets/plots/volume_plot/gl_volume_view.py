@@ -32,7 +32,7 @@ logger = bec_logger.logger
 #: Set to 1 to never create the 3D view, for example on a remote display without OpenGL.
 DISABLE_ENV = "BEC_WIDGETS_DISABLE_OPENGL"
 
-#: Fully lit voxels an average line of sight may cross before the volume is thinned out.
+#: Fully lit voxels a line of sight may cross before the volume is thinned out.
 MAX_CROSSED = 1.5
 
 _STATUS: tuple[bool, str] | None = None
@@ -145,6 +145,22 @@ def remote_x11_display() -> bool:
     return bool(os.environ.get("SSH_CONNECTION")) and bool(display) and not display.startswith(":")
 
 
+def _crossed_light(weight: np.ndarray) -> float:
+    """
+    How many fully lit voxels a line of sight through the lit part of the volume crosses.
+
+    Lines count by the light on them, so the empty part of a running scan does not matter.
+    The middle one of the three directions is used: a thin beam, bright only along its own
+    axis, stays as it is.
+    """
+    crossed = []
+    for axis in range(3):
+        lines = weight.sum(axis=axis)
+        total = float(lines.sum())
+        crossed.append(float((lines**2).sum()) / total if total > 0 else 0.0)
+    return sorted(crossed)[1]
+
+
 def volume_rgba(
     normalized: np.ndarray, lut: np.ndarray, opacity: float = 0.5, threshold: float = 0.05
 ) -> np.ndarray:
@@ -167,7 +183,7 @@ def volume_rgba(
     weight = scaled**1.5
     # A line of sight adds up every voxel it crosses: thin out a volume that is full of high
     # values, or it turns into one bright block without any structure.
-    crossed = float(weight.mean()) * max(weight.shape)
+    crossed = _crossed_light(weight)
     if crossed > MAX_CROSSED:
         weight *= MAX_CROSSED / crossed
     rgba[..., 3] = (weight * opacity * 255).astype(np.ubyte)

@@ -52,10 +52,21 @@ class VolumeColours:
 
 
 def _scaled_projection(volume: VolumeData, axis: int) -> np.ndarray:
-    """Sum of the volume along ``axis``, scaled to 0..1."""
-    projection = volume.projection(axis, "sum")
-    low, high = float(np.min(projection)), float(np.max(projection))
-    return (projection - low) / (high - low) if high > low else np.zeros_like(projection)
+    """
+    Mean of the volume along ``axis``, scaled to 0..1; 0 where there is no data.
+
+    The mean counts only voxels with data, so lines a running scan has half filled compare
+    with full ones and do not light up the whole wall.
+    """
+    counts = np.isfinite(volume.values).sum(axis=axis)
+    filled = counts > 0
+    scaled = np.zeros(counts.shape)
+    if filled.any():
+        means = volume.projection(axis, "sum")[filled] / counts[filled]
+        low, high = float(means.min()), float(means.max())
+        if high > low:
+            scaled[filled] = (means - low) / (high - low)
+    return scaled
 
 
 def colour_volume(volume: VolumeData, lut: np.ndarray, opacity: float) -> VolumeColours:

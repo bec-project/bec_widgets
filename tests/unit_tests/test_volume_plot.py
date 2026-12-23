@@ -283,10 +283,23 @@ def test_volume_and_plane_colouring():
 def test_volume_full_of_high_values_is_thinned_out():
     lut = np.zeros((256, 3), dtype=np.ubyte)
     full = volume_rgba(np.ones((10, 10, 30)), lut, opacity=1.0)[..., 3]
-    assert full.max() == pytest.approx(255 * gl_volume_view.MAX_CROSSED / 30, abs=1)
+    assert full.max() == pytest.approx(255 * gl_volume_view.MAX_CROSSED / 10, abs=1)
+    running = np.ones((10, 10, 30))
+    running[:, :, 6:] = 0.0  # a scan that has filled its first layers looks the same
+    assert volume_rgba(running, lut, opacity=1.0)[..., 3].max() == full.max()
     beam = np.zeros((10, 10, 30))
     beam[5, 5] = 1.0
     assert volume_rgba(beam, lut, opacity=1.0)[..., 3].max() == 255
+
+
+def test_projections_of_a_running_scan_compare_only_measured_voxels():
+    values = np.full((2, 2, 4), np.nan)
+    values[0, 0] = 10.0
+    values[0, 1, :2] = 11.0  # half filled
+    values[1, 0, 0] = 12.0
+    lut = np.zeros((256, 3), dtype=np.ubyte)
+    colours = volume_job.colour_volume(VolumeData.from_array(values), lut, opacity=0.5)
+    np.testing.assert_allclose(colours.projections[2], [[0.0, 0.5], [1.0, 0.0]])
 
 
 def test_items_upload_again_after_their_context_is_gone(qtbot):
